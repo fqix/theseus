@@ -687,7 +687,11 @@ export default function App() {
               onEdit={(c) => setDialog({ kind: "connection", conn: c })}
               onDelete={(c) => setDialog({ kind: "delete", conn: c })}
               onImport={() => setDialog({ kind: "import" })}
-              onRefresh={reload}
+              onRefresh={() => {
+                reload();
+                // the menus too: a CRD may have been installed since
+                for (const c of conns) if (types[c.id]?.items && !types[c.id].loading) void loadTypes(c, true);
+              }}
               onCollapse={() => setSidebarOpen(false)}
               types={types}
               connected={connected}

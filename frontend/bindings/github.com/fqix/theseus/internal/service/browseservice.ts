@@ -440,7 +440,9 @@ export function RolloutRevision(ref: $models.ObjectRef, revision: number): $Canc
  * ID. A pod that a Deployment, StatefulSet or DaemonSet manages is saved as
  * that workload, since its own name changes when it is recreated. The local
  * port must be fixed. running, if not empty, is the running port forward it
- * was made from, which then counts as started from it. It returns what was saved.
+ * was made from, which then counts as started from it. That one stays with its
+ * pod while it is there, then goes to another of the workload; a StatefulSet's
+ * pod comes back under its name. It returns what was saved.
  */
 export function SaveForward(f: $models.SavedForward, running: string): $CancellablePromise<$models.SavedForward> {
     return $Call.ByID(2117480329, f, running);

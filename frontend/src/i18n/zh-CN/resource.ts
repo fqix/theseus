@@ -29,7 +29,7 @@ export const resource: Messages["resource"] = {
     restart: "重启",
     empty: "没有找到 {title}。",
     items: { one: "{count} 项", other: "{count} 项" },
-    itemsOf: { one: "{count} / {total} 项", other: "{count} / {total} 项" },
+    itemsOf: "{count} / {total} 项",
     more: "每个 namespace 只显示前 2000 项；请缩小 namespace 或 label selector 的范围",
     namespacesCount: "{count} 个 namespace",
   },

@@ -61,7 +61,7 @@ type forward struct {
 	cancel context.CancelFunc
 	active atomic.Int32
 	turn   atomic.Uint32 // of the pods behind a Service
-	mu     sync.Mutex    // guards view.LastError and view.Saved
+	mu     sync.Mutex    // guards view.LastError, view.Saved, view.Kind and view.Name
 }
 
 var forwardSeq atomic.Int64
@@ -90,7 +90,7 @@ func (s *BrowseService) startForward(ctx context.Context, r PortForwardRequest, 
 		return PortForwardView{}, err
 	}
 	// check the target now, so a typo fails here rather than on the first connection
-	if _, _, err := forwardTarget(ctx, cl.Kube, r, 0); err != nil {
+	if _, _, err := forwardTarget(ctx, cl.Kube, r, "", 0); err != nil {
 		return PortForwardView{}, err
 	}
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(r.LocalPort)))
@@ -168,7 +168,10 @@ func (s *BrowseService) startForward(ctx context.Context, r PortForwardRequest, 
 					fail(err)
 					return
 				}
-				pod, port, err := forwardTarget(fctx, cl.Kube, r, int(f.turn.Add(1)-1))
+				to := r
+				v := f.snapshot()
+				to.Kind, to.Name = v.Kind, v.Name // saving a pod's forward changes them to its workload; r names the pod then
+				pod, port, err := forwardTarget(fctx, cl.Kube, to, r.Name, int(f.turn.Add(1)-1))
 				if err != nil {
 					fail(err)
 					return
@@ -223,12 +226,13 @@ func (f *forward) stop() {
 }
 
 // forwardTarget picks the pod and its port for a request: the pod itself, a
-// ready pod of the workload, or a ready pod selected by the Service with the
-// Service port's target port. The pods of a Service take turns.
-func forwardTarget(ctx context.Context, kc kubernetes.Interface, r PortForwardRequest, turn int) (pod kstream.Pod, port int, err error) {
+// ready pod of the workload (the one named prefer if it is ready), or a ready
+// pod selected by the Service with the Service port's target port. The pods of
+// a Service take turns.
+func forwardTarget(ctx context.Context, kc kubernetes.Interface, r PortForwardRequest, prefer string, turn int) (pod kstream.Pod, port int, err error) {
 	switch r.Kind {
 	case "Deployment", "StatefulSet", "DaemonSet":
-		p, err := workloadPod(ctx, kc, r.Namespace, r.Kind, r.Name)
+		p, err := workloadPod(ctx, kc, r.Namespace, r.Kind, r.Name, prefer)
 		if err != nil {
 			return pod, 0, err
 		}
@@ -268,8 +272,8 @@ func podID(p *corev1.Pod) kstream.Pod {
 }
 
 // workloadPod picks a ready pod of a Deployment, StatefulSet or DaemonSet, as
-// `kubectl port-forward deploy/name` does.
-func workloadPod(ctx context.Context, kc kubernetes.Interface, ns, kind, name string) (*corev1.Pod, error) {
+// `kubectl port-forward deploy/name` does: the one named prefer if it is ready.
+func workloadPod(ctx context.Context, kc kubernetes.Interface, ns, kind, name, prefer string) (*corev1.Pod, error) {
 	var sel *metav1.LabelSelector
 	apps := kc.AppsV1()
 	switch kind {
@@ -299,6 +303,9 @@ func workloadPod(ctx context.Context, kc kubernetes.Interface, ns, kind, name st
 	pods, err := kc.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{LabelSelector: selector.String()})
 	if err != nil {
 		return nil, err
+	}
+	if i := slices.IndexFunc(pods.Items, func(p corev1.Pod) bool { return p.Name == prefer }); i > 0 {
+		pods.Items[0], pods.Items[i] = pods.Items[i], pods.Items[0]
 	}
 	p := kube.PickPod(pods.Items, 0)
 	if p == nil {

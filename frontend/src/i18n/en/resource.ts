@@ -27,7 +27,7 @@ export const resource = {
     restart: "Restart",
     empty: "No {title} found.",
     items: { one: "{count} item", other: "{count} items" },
-    itemsOf: { one: "{count} of {total} item", other: "{count} of {total} items" },
+    itemsOf: "{count} of {total} items",
     more: "only the first 2000 per namespace are shown; narrow the namespace or label selector",
     namespacesCount: "{count} namespaces",
   },

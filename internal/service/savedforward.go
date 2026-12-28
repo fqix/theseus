@@ -30,7 +30,9 @@ func (s *BrowseService) SavedForwards() ([]SavedForward, error) {
 // ID. A pod that a Deployment, StatefulSet or DaemonSet manages is saved as
 // that workload, since its own name changes when it is recreated. The local
 // port must be fixed. running, if not empty, is the running port forward it
-// was made from, which then counts as started from it. It returns what was saved.
+// was made from, which then counts as started from it. That one stays with its
+// pod while it is there, then goes to another of the workload; a StatefulSet's
+// pod comes back under its name. It returns what was saved.
 func (s *BrowseService) SaveForward(ctx context.Context, f SavedForward, running string) (SavedForward, error) {
 	if err := s.checkWritable(f.ConnID); err != nil {
 		return SavedForward{}, err
@@ -73,20 +75,26 @@ func (s *BrowseService) SaveForward(ctx context.Context, f SavedForward, running
 	if err != nil {
 		return SavedForward{}, err
 	}
-	s.markSaved(func(v PortForwardView) bool { return v.ID == running }, f.ID)
+	s.updateForwards(func(v *PortForwardView) {
+		if v.ID != running {
+			return
+		}
+		v.Saved = f.ID
+		if f.Kind != "StatefulSet" {
+			v.Kind, v.Name = f.Kind, f.Name
+		}
+	})
 	s.core.opts.Emit(EventForwards, ForwardsEvent{})
 	return f, nil
 }
 
-// markSaved sets which saved forward the running ones that match came from.
-func (s *BrowseService) markSaved(match func(PortForwardView) bool, saved string) {
+// updateForwards calls update for each running port forward.
+func (s *BrowseService) updateForwards(update func(*PortForwardView)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, fw := range s.forwards {
 		fw.mu.Lock()
-		if match(fw.view) {
-			fw.view.Saved = saved
-		}
+		update(&fw.view)
 		fw.mu.Unlock()
 	}
 }
@@ -98,7 +106,11 @@ func (s *BrowseService) DeleteSavedForward(id string) error {
 		return nil
 	})
 	if err == nil {
-		s.markSaved(func(v PortForwardView) bool { return v.Saved == id }, "")
+		s.updateForwards(func(v *PortForwardView) {
+			if v.Saved == id {
+				v.Saved = ""
+			}
+		})
 		s.core.opts.Emit(EventForwards, ForwardsEvent{})
 	}
 	return err

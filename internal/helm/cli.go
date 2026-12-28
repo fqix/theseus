@@ -57,7 +57,7 @@ func run(ctx context.Context, home, kubeconfig, dir string, env []string, args .
 		}
 		return out, fmt.Errorf("helm %s: %s", args[0], firstLines(msg, 20))
 	}
-	if e := strings.TrimSpace(stderr.String()); e != "" && out == "" {
+	if e := strings.TrimSpace(stderr.String()); e != "" && out == "" && args[0] != "show" { // a chart may have no default values
 		out = e // helm writes some results (warnings, notes) to stderr
 	}
 	return out, nil
