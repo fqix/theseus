@@ -37,6 +37,14 @@ Pushing a `v*` tag runs `.github/workflows/release.yml`: GoReleaser publishes `t
 
 A tag such as `v1.2.0-beta.1` makes a pre-release: installed apps and the install scripts are not offered it. The same workflow pushes the relay's image as `ghcr.io/fqix/theseus-relay:<version>`, and as `latest` unless it is a pre-release. Clusters pull it without a login, so the package has to stay public.
 
+Homebrew installs Theseus from [fqix/homebrew-tap](https://github.com/fqix/homebrew-tap). After publishing a release, start its workflow, which updates the cask, tests it and pushes the new version (it also looks for a new release every six hours):
+
+```bash
+gh workflow run cask.yml -R fqix/homebrew-tap
+```
+
+GitHub disables the workflow after 60 days without activity in that repository; `gh workflow enable cask.yml -R fqix/homebrew-tap` turns it on again.
+
 In-app updates need a signing key. Create it once, keep the private key out of Git, and store it as the `THESEUS_UPDATE_SIGNING_KEY` repository secret; commit the public key the command writes to `internal/update/update_key.pub` (builds without it don't update):
 
 ```bash

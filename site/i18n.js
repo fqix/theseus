@@ -208,6 +208,7 @@
     "inst.1.t": "安装 Theseus",
     "inst.1.p": "一条命令安装最新版本，下载后会按发布的校验和核对。",
     "inst.1.ps": "Windows 上在 PowerShell 里运行：",
+    "inst.1.brew": "macOS 上也可以用 Homebrew（要替换用其他方式装的 Theseus，加上 <code>--force</code>）：",
     "inst.1.manual": "也可以到<a href=\"https://github.com/fqix/theseus/releases\">发布页</a>下载安装包：",
     "inst.1.mac": "<b>macOS：</b>打开 <code>.dmg</code>（Apple 芯片选 <code>arm64</code>，Intel 选 <code>amd64</code>），把 Theseus 拖进「应用程序」。如果首次打开被拦截，到「系统设置 → 隐私与安全性 → 仍要打开」放行。",
     "inst.1.win": "<b>Windows：</b>运行对应架构（amd64 或 arm64）的 <code>-setup.exe</code> 安装包，按当前用户安装，不需要管理员权限。",
