@@ -30,7 +30,7 @@ export const health: Messages["health"] = {
   severity: "级别",
   since: "持续时间",
   diagnose: "诊断",
-  about: "证书取自 TLS Secret：剩余不足 30 天且不足有效期的三分之一时列出。Pod 未就绪，或重启过 5 次以上且最近一次在一天内，或者使用的设备被报告为不健康，算作问题。DRA 设备带有让新 Pod 用不了的污点时列出。Warning 事件只看最近一小时，不计入问题数。",
+  about: "证书取自 TLS Secret：剩余不足 30 天且不足有效期的三分之一时列出。Pod 未就绪，或重启过 5 次以上且最近一次在一天内（不算节点重启造成的），或者使用的设备被报告为不健康，算作问题。DRA 设备带有让新 Pod 用不了的污点时列出。Warning 事件只看最近一小时，不计入问题数。",
   environment: "{env} 的健康检查",
   noConnections: "这个环境里没有连接。",
   notConnected: "未连接。检查时会连接它，可能要求你登录。",

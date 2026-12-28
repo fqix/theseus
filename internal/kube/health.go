@@ -24,6 +24,7 @@ const (
 	healthMaxItems    = 20000 // read per kind
 	healthRestarts    = 5     // of a container, worth a look when the last was within a day
 	healthEventWindow = time.Hour
+	reasonRestarting  = "Restarting" // of a pod that works at the moment
 )
 
 // HealthCheck is one part of a health check: what was looked at and what is
@@ -67,13 +68,19 @@ func Health(ctx context.Context, kc kubernetes.Interface, ns string, mayRead fun
 	checks := []check{
 		{"Pods", "Pod", "", "pods", true, func() (int, []HealthProblem, bool, error) {
 			items, more, err := ListPods(ctx, kc, ns, healthMaxItems)
-			var ps []HealthProblem
+			var ps, restarting []HealthProblem // the latter work at the moment and come last
 			for i := range items {
-				if reason, detail := podProblem(&items[i], now); reason != "" {
-					ps = append(ps, HealthProblem{Namespace: items[i].Namespace, Name: items[i].Name, Reason: reason, Detail: detail})
+				reason, detail := podProblem(&items[i], now)
+				hp := HealthProblem{Namespace: items[i].Namespace, Name: items[i].Name, Reason: reason, Detail: detail}
+				switch reason {
+				case "":
+				case reasonRestarting:
+					restarting = append(restarting, hp)
+				default:
+					ps = append(ps, hp)
 				}
 			}
-			return len(items), ps, more, err
+			return len(items), append(ps, restarting...), more, err
 		}},
 		{"Deployments", "Deployment", "apps", "deployments", true, func() (int, []HealthProblem, bool, error) {
 			items, more, err := ListAll(ctx, healthMaxItems, func(o metav1.ListOptions) ([]appsv1.Deployment, string, error) {
@@ -291,7 +298,14 @@ func podProblem(p *corev1.Pod, now time.Time) (reason, detail string) {
 				return c.Reason, c.Message
 			}
 		}
-		return reason, "for " + duration.HumanDuration(now.Sub(since))
+		detail = "for " + duration.HumanDuration(now.Sub(since))
+		for _, cs := range append(append([]corev1.ContainerStatus{}, p.Status.InitContainerStatuses...), p.Status.ContainerStatuses...) {
+			// the message of a CrashLoopBackOff only says how long the back-off is
+			if w := cs.State.Waiting; w != nil && w.Reason == reason && w.Message != "" && reason != "CrashLoopBackOff" {
+				return reason, detail + ", container " + cs.Name + ": " + w.Message
+			}
+		}
+		return reason, detail
 	}
 	if ds := unhealthyDevices(p); len(ds) > 0 {
 		detail = "container " + ds[0][0] + ": " + ds[0][1]
@@ -301,8 +315,14 @@ func podProblem(p *corev1.Pod, now time.Time) (reason, detail string) {
 		return "UnhealthyDevice", detail
 	}
 	for _, cs := range p.Status.ContainerStatuses {
-		if t := cs.LastTerminationState.Terminated; t != nil && cs.RestartCount >= healthRestarts && now.Sub(t.FinishedAt.Time) < 24*time.Hour {
-			return "Restarting", fmt.Sprintf("container %s restarted %d times, last %s ago (%s, exit code %d)", cs.Name, cs.RestartCount, duration.HumanDuration(now.Sub(t.FinishedAt.Time)), t.Reason, t.ExitCode)
+		t := cs.LastTerminationState.Terminated
+		if t == nil || cs.RestartCount < healthRestarts || now.Sub(t.FinishedAt.Time) >= 24*time.Hour {
+			continue
+		}
+		// containerd says so of a container that was gone when containerd
+		// started: the node was restarted, the container did not fail
+		if t.Reason != "Unknown" || t.ExitCode != 255 {
+			return reasonRestarting, fmt.Sprintf("container %s restarted %d times, last %s ago (%s, exit code %d)", cs.Name, cs.RestartCount, duration.HumanDuration(now.Sub(t.FinishedAt.Time)), t.Reason, t.ExitCode)
 		}
 	}
 	return "", ""

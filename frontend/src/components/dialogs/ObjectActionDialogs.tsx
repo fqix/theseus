@@ -88,7 +88,7 @@ export function ObjectActionDialog(props: { action: ObjectAction; objRef: Object
         </DialogHeader>
         {action === "scale" && !result && (
           <Field label={t("object.dialog.replicas")}>
-            <Input ref={replicasInput} autoFocus className="w-32" inputMode="numeric" value={replicas} onChange={(e) => setReplicas(e.target.value)} />
+            <Input ref={replicasInput} autoFocus className="w-32" inputMode="numeric" value={replicas} onChange={(e) => setReplicas(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && !busy && valid && void run()} />
           </Field>
         )}
         {error && <Notice kind="error">{error}</Notice>}

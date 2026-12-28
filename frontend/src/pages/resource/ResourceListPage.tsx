@@ -9,7 +9,6 @@ import {
   ArrowUpIcon,
   BugIcon,
   StethoscopeIcon,
-  ChevronDownIcon,
   CopyIcon,
   FileCode2Icon,
   FilePlus2Icon,
@@ -30,6 +29,7 @@ import {
 } from "lucide-react";
 import { BrowseService, errorMessage, isUnreachable, newOpId, onChanged, type ConnectionView, type GPUNode, type ObjectRef, type TableView, type UsageList } from "@/api";
 import { Notice } from "@/components/common";
+import { NamespacePicker } from "@/components/common/NamespacePicker";
 import { useCopy } from "@/components/common/Copy";
 import { ApplyDialog } from "@/components/dialogs/ApplyDialog";
 import { BatchDeleteDialog } from "@/components/dialogs/BatchDeleteDialog";
@@ -39,7 +39,6 @@ import { TransferDialog } from "@/components/dialogs/TransferDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tooltip";
 import { InterceptTag, useIntercepts, useTakenServices } from "@/components/layout/Intercepts";
@@ -69,6 +68,7 @@ interface Sort {
 }
 
 const NS_COLUMN = "namespace:"; // not one of the server's
+const LAST_SEEN = "last seen"; // of events
 
 const rowKey = (r: { namespace: string; name: string }) => `${r.namespace}/${r.name}`;
 
@@ -111,7 +111,7 @@ export function ResourceListPage(props: {
   const [applying, setApplying] = useState(false);
   const [drawer, setDrawer] = useState<ObjectTarget[]>([]);
   const [listVersion, setListVersion] = useState(0); // bumped on each change, to refresh the drawer
-  const [sort, setSort] = useState<Sort | null>(null);
+  const [sort, setSort] = useState<Sort | null>(resource.split(".")[0] === "events" ? { col: LAST_SEEN, desc: false } : null); // the latest events first
   const [copied, copy] = useCopy();
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [action, setAction] = useState<{ action: ObjectAction; ref: ObjectRef } | null>(null);
@@ -301,7 +301,7 @@ export function ResourceListPage(props: {
         ? requestedGPUs(gpus.get(a.name)) - requestedGPUs(gpus.get(b.name))
         : usageCol
           ? (usageOf(a)?.[usageCol] ?? -1) - (usageOf(b)?.[usageCol] ?? -1)
-          : column?.key === "age"
+          : column?.key === "age" || column?.key === LAST_SEEN
             ? ageSeconds(value(a)) - ageSeconds(value(b))
             : value(a).localeCompare(value(b), undefined, { numeric: true, sensitivity: "base" });
       return c || a.name.localeCompare(b.name);
@@ -610,38 +610,6 @@ export function ResourceListPage(props: {
         />
       )}
     </div>
-  );
-}
-
-/** Picks namespaces: all, or any set of them. */
-export function NamespacePicker(props: { all: string[]; selected: string[]; onChange: (ns: string[]) => void }) {
-  const t = useT();
-  const { selected } = props;
-  const label = selected.length === 0 ? t("common.allNamespaces") : selected.length === 1 ? selected[0] : t("resource.list.namespacesCount", { count: selected.length });
-  const toggle = (ns: string) => props.onChange(selected.includes(ns) ? selected.filter((n) => n !== ns) : [...selected, ns].sort());
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 w-48 justify-between font-normal" title={selected.join(", ")}>
-          <span className="truncate">{label}</span>
-          <ChevronDownIcon className="size-4 opacity-50" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
-        <DropdownMenuItem onSelect={() => props.onChange([])}>{t("common.allNamespaces")}</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        {props.all.map((ns) => (
-          <DropdownMenuCheckboxItem
-            key={ns}
-            checked={selected.includes(ns)}
-            onCheckedChange={() => toggle(ns)}
-            onSelect={(e) => e.preventDefault()} // keep the menu open to pick more
-          >
-            {ns}
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

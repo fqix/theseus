@@ -16,7 +16,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { DrawerPin, DrawerShell, ObjectDrawer } from "@/pages/object/ObjectDrawer";
 import { ChartsView, HelmConfirmDialog, ReposView, UpgradeDialog } from "./HelmActions";
 import { MiniTable, Mono, Rows, Section, Status } from "@/pages/object/details/parts";
-import { NamespacePicker } from "@/pages/resource/ResourceListPage";
+import { NamespacePicker } from "@/components/common/NamespacePicker";
 import { YamlEditor } from "@/components/common/YamlEditor";
 import { useT } from "@/i18n";
 import { cn } from "@/utils";

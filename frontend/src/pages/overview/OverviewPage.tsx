@@ -6,8 +6,8 @@ import { LoaderCircleIcon, RefreshCwIcon, ServerIcon } from "lucide-react";
 import { Cell, Pie, PieChart, PolarAngleAxis, RadialBar, RadialBarChart } from "recharts";
 import { BrowseService, errorMessage, type ConnectionView, type Overview, type Usage, type WorkloadStats } from "@/api";
 import { Notice } from "@/components/common";
+import { NamespacePicker } from "@/components/common/NamespacePicker";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tip } from "@/components/ui/tooltip";
 import { useT } from "@/i18n";
 import { GPUTotals } from "@/pages/gpu/GPUTotals";
@@ -17,7 +17,6 @@ import { cn } from "@/utils";
 import { formatBytes, formatCores, TONE_TEXT, TONE_VAR, type ObjectTarget, type Tone } from "@/utils/k8s";
 import { forgetMissingNamespaces, useNamespace } from "@/utils/namespaces";
 
-const ALL = "__all__";
 const REFRESH_MS = 30_000;
 
 // Colors of the overview's statuses (see workloadStatuses in the backend).
@@ -86,19 +85,7 @@ export function OverviewPage(props: { conn: ConnectionView; onOpenList: (resourc
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
         <span className="text-[13.5px] font-semibold tracking-tight">{t("overview.title")}</span>
-        <Select value={namespace || ALL} onValueChange={(ns) => setNamespace(ns === ALL ? "" : ns)}>
-          <SelectTrigger className="h-8 w-52">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t("common.allNamespaces")}</SelectItem>
-            {(!namespace || namespaces.includes(namespace) ? namespaces : [namespace, ...namespaces]).map((n) => (
-              <SelectItem key={n} value={n}>
-                {n}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <NamespacePicker single all={namespaces} selected={namespace ? [namespace] : []} onChange={(ns) => setNamespace(ns[0] ?? "")} />
         <div className="flex-1" />
         <span className="rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground">{t("overview.refreshes")}</span>
         <Tip label={t("common.reload")}>
