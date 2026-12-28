@@ -576,7 +576,8 @@ export default function App() {
         ["zh-CN", "简体中文"],
       ] as [LangSetting, string][]).map(([id, label]) => ({ id: `lang:${id}`, label, hint: id === langSetting ? t("shell.commands.current") : undefined, group: t("shell.commands.groups.language"), icon: <LanguagesIcon />, run: () => setLang(id) })),
     ];
-    for (const c of conns) {
+    // the current cluster first: the same page of several clusters matches a search equally well
+    for (const c of [...conns].sort((a, b) => Number(b.id === selected?.id) - Number(a.id === selected?.id))) {
       out.push(
         { id: `conn:${c.id}`, label: connLabel(c), group: t("shell.commands.groups.connection"), icon: <ServerIcon />, run: () => openTab({ id: `conn:${c.id}`, kind: "connection", connId: c.id }) },
         { id: `ov:${c.id}`, label: t("shell.menu.overview"), hint: connLabel(c), group: t("shell.commands.groups.overview"), icon: <LayoutDashboardIcon />, run: () => openOverview(c) },

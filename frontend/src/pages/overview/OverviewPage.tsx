@@ -134,7 +134,7 @@ export function OverviewPage(props: { conn: ConnectionView; onOpenList: (resourc
                   <GPUTotals totals={shownNS.gpus ?? []} />
                 </Card>
               )}
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @min-[69rem]:grid-cols-4">
                 {(shownNS.workloads ?? []).map((w) => (
                   <WorkloadCard key={w.kind} w={w} onOpen={() => props.onOpenList(w.resource, w.resource.split(".")[0])} />
                 ))}

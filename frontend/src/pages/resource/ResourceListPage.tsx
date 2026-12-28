@@ -74,7 +74,7 @@ const rowKey = (r: { namespace: string; name: string }) => `${r.namespace}/${r.n
 
 // Lists that get live CPU and memory columns from metrics-server.
 const USAGE_KINDS: Record<string, "pods" | "nodes"> = { pods: "pods", nodes: "nodes" };
-const USAGE_REFRESH_MS = 30_000;
+const REFRESH_MS = 30_000;
 
 export function ResourceListPage(props: {
   conn: ConnectionView;
@@ -204,6 +204,15 @@ export function ResourceListPage(props: {
     };
   }, [conn.id, resource, scopeKey, labels, load, watchGen]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the cluster prints ages ("5m", "3 (2m ago)") when the list is loaded, and a
+  // watch says nothing while they grow. Not after an error or over ssh-kubectl, whose
+  // requests are ssh sessions of their own: loading may ask for a login each time
+  useEffect(() => {
+    if (loading || error || conn.mode === "ssh-kubectl") return;
+    const timer = window.setInterval(() => document.visibilityState === "visible" && void load(), REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [load, loading, error, conn.mode]);
+
   // the connection is back: new watches, which load the list again
   const reconnects = useRef(props.reconnects);
   useEffect(() => {
@@ -234,7 +243,7 @@ export function ResourceListPage(props: {
   useEffect(() => {
     setUsage(null);
     void loadUsage();
-    const timer = window.setInterval(() => document.visibilityState === "visible" && void loadUsage(), USAGE_REFRESH_MS);
+    const timer = window.setInterval(() => document.visibilityState === "visible" && void loadUsage(), REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [loadUsage]);
   // GPUs of nodes; they do not need metrics-server
@@ -247,7 +256,7 @@ export function ResourceListPage(props: {
         .then((l) => alive && setGPUs(new Map((l ?? []).map((n) => [n.name, n]))))
         .catch(() => {}); // what was loaded before stays
     void loadGPUs();
-    const timer = window.setInterval(() => document.visibilityState === "visible" && void loadGPUs(), USAGE_REFRESH_MS);
+    const timer = window.setInterval(() => document.visibilityState === "visible" && void loadGPUs(), REFRESH_MS);
     return () => {
       alive = false;
       window.clearInterval(timer);
