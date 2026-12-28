@@ -73,7 +73,7 @@ export function GPUPage({ conn }: { conn: ConnectionView }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
         <span className="text-[13.5px] font-semibold tracking-tight">{t("gpu.title")}</span>
         <div className="flex-1" />
         <span className="rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground">{t("overview.refreshes")}</span>

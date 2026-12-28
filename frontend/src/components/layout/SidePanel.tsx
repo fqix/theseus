@@ -15,7 +15,7 @@ export const PANEL_VIEWS: PanelView[] = ["chat", "devnet", "forwards", "transfer
 
 const WIDTH_KEY = "theseus.panel.width";
 const MIN_WIDTH = 340;
-const MAIN_MIN_WIDTH = 360; // left for the main area while resizing
+const MAIN_MIN_WIDTH = 360; // left for the main area
 
 export function SidePanel(props: {
   open: boolean;
@@ -64,9 +64,10 @@ export function SidePanel(props: {
       className={cn(
         "relative min-w-0 flex-col border-l border-border/80 bg-card/40",
         props.open && "flex",
-        props.maximized ? "flex-1" : "max-w-[70%] shrink-0",
+        props.maximized ? "flex-1" : "shrink-0",
       )}
-      style={props.maximized ? undefined : { width }}
+      // the remembered width may be too much for a smaller window
+      style={props.maximized ? undefined : { width: `clamp(${MIN_WIDTH}px, ${width}px, 100% - ${MAIN_MIN_WIDTH}px)` }}
     >
       {!props.maximized && (
         <div className="absolute inset-y-0 -left-0.5 z-30 w-1.5 cursor-col-resize transition-colors hover:bg-primary/35" onPointerDown={startResize} />

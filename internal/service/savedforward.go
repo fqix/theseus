@@ -27,12 +27,11 @@ func (s *BrowseService) SavedForwards() ([]SavedForward, error) {
 }
 
 // SaveForward keeps a port forward, or updates the saved one with the same
-// ID. A pod that a Deployment, StatefulSet or DaemonSet manages is saved as
-// that workload, since its own name changes when it is recreated. The local
-// port must be fixed. running, if not empty, is the running port forward it
-// was made from, which then counts as started from it. That one stays with its
-// pod while it is there, then goes to another of the workload; a StatefulSet's
-// pod comes back under its name. It returns what was saved.
+// ID. A pod that a Deployment or DaemonSet manages is saved as that workload,
+// since its own name changes when it is recreated. The local port must be
+// fixed. running, if not empty, is the running port forward it was made from,
+// which then counts as started from it. That one stays with its pod while it
+// is there, then goes to another of the workload. It returns what was saved.
 func (s *BrowseService) SaveForward(ctx context.Context, f SavedForward, running string) (SavedForward, error) {
 	if err := s.checkWritable(f.ConnID); err != nil {
 		return SavedForward{}, err
@@ -46,7 +45,7 @@ func (s *BrowseService) SaveForward(ctx context.Context, f SavedForward, running
 	if f.Port <= 0 || f.Port > 65535 || f.LocalPort <= 0 || f.LocalPort > 65535 {
 		return SavedForward{}, errors.New("ports must be between 1 and 65535, and the local port fixed")
 	}
-	if f.Kind == "Pod" {
+	if f.Kind == "Pod" && f.ID == "" { // a saved one keeps its target, and can be changed while the pod is gone
 		cl, err := s.clients(ctx, f.ConnID)
 		if err != nil {
 			return SavedForward{}, err
@@ -76,12 +75,8 @@ func (s *BrowseService) SaveForward(ctx context.Context, f SavedForward, running
 		return SavedForward{}, err
 	}
 	s.updateForwards(func(v *PortForwardView) {
-		if v.ID != running {
-			return
-		}
-		v.Saved = f.ID
-		if f.Kind != "StatefulSet" {
-			v.Kind, v.Name = f.Kind, f.Name
+		if v.ID == running {
+			v.Saved, v.Kind, v.Name = f.ID, f.Kind, f.Name
 		}
 	})
 	s.core.opts.Emit(EventForwards, ForwardsEvent{})
@@ -160,8 +155,10 @@ func (s *BrowseService) AutoStartForwards(ctx context.Context, connID string) er
 	return errors.Join(errs...)
 }
 
-// podWorkload returns the Deployment, StatefulSet or DaemonSet that manages a
-// pod, or the pod itself when none does.
+// podWorkload returns the Deployment or DaemonSet that manages a pod, or the
+// pod itself when none does. A StatefulSet's pod stays itself: it comes back
+// under its name, and the others may not do in its place, such as a database's
+// primary for a replica.
 func podWorkload(ctx context.Context, kc kubernetes.Interface, ns, pod string) (kind, name string, err error) {
 	p, err := kc.CoreV1().Pods(ns).Get(ctx, pod, metav1.GetOptions{})
 	if err != nil {
@@ -171,7 +168,7 @@ func podWorkload(ctx context.Context, kc kubernetes.Interface, ns, pod string) (
 	switch {
 	case ctrl == nil:
 		return "Pod", pod, nil
-	case ctrl.Kind == "StatefulSet" || ctrl.Kind == "DaemonSet":
+	case ctrl.Kind == "DaemonSet":
 		return ctrl.Kind, ctrl.Name, nil
 	case ctrl.Kind == "ReplicaSet":
 		rs, err := kc.AppsV1().ReplicaSets(ns).Get(ctx, ctrl.Name, metav1.GetOptions{})
@@ -182,5 +179,5 @@ func podWorkload(ctx context.Context, kc kubernetes.Interface, ns, pod string) (
 			return "Deployment", d.Name, nil
 		}
 	}
-	return "Pod", pod, nil // e.g. a Job's pod, or a ReplicaSet of its own
+	return "Pod", pod, nil // e.g. a StatefulSet's or a Job's pod, or a ReplicaSet of its own
 }

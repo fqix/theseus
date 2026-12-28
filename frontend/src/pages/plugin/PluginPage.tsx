@@ -47,7 +47,7 @@ export function PluginPage(props: { conn: ConnectionView; plugin: string; page: 
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
         <span className="truncate text-[13.5px] font-semibold tracking-tight">{props.title}</span>
         <span className="text-[11px] text-muted-foreground">{t("shell.pluginPage.from", { name: plugin })}</span>
         <div className="flex-1" />

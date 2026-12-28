@@ -122,26 +122,21 @@ func (s *BrowseService) startForward(ctx context.Context, r PortForwardRequest, 
 		f.mu.Unlock()
 		s.core.opts.Emit(EventForwards, ForwardsEvent{})
 	}
-	var refused string // the last refusal, guarded by f.mu
-	// allowed checks for each connection whether the cluster is read-only by
-	// now, and takes the refusal back once it is not
+	// recovered takes the last error back
+	recovered := func() {
+		f.mu.Lock()
+		had := f.view.LastError != ""
+		f.view.LastError = ""
+		f.mu.Unlock()
+		if had {
+			s.core.opts.Emit(EventForwards, ForwardsEvent{})
+		}
+	}
+	// allowed checks for each connection whether the cluster is read-only by now
 	allowed := func() bool {
-		err := s.checkWritable(r.ConnID)
-		if err != nil {
-			f.mu.Lock()
-			refused = err.Error()
-			f.mu.Unlock()
+		if err := s.checkWritable(r.ConnID); err != nil {
 			fail(err)
 			return false
-		}
-		f.mu.Lock()
-		over := refused != "" && f.view.LastError == refused
-		if over {
-			f.view.LastError = ""
-		}
-		f.mu.Unlock()
-		if over {
-			s.core.opts.Emit(EventForwards, ForwardsEvent{})
 		}
 		return true
 	}
@@ -179,6 +174,7 @@ func (s *BrowseService) startForward(ctx context.Context, r PortForwardRequest, 
 				if !allowed() { // connecting may have waited for a login
 					return
 				}
+				recovered() // now, as the connection may stay open for long; it sets its own error if it fails
 				if err := cl.PortForward(fctx, pod, port, conn); err != nil && fctx.Err() == nil {
 					fail(err)
 				}

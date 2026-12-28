@@ -51,7 +51,7 @@ export function EnvironmentHealthPage(props: {
   const busy = connections.some((c) => results[c.id]?.loading);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
         <span className="truncate text-[13.5px] font-semibold tracking-tight">{t("health.environment", { env: props.env })}</span>
         <div className="flex-1" />
         <Button variant="outline" size="sm" disabled={busy || connections.length === 0} onClick={() => connections.forEach((c) => void check(c))}>
