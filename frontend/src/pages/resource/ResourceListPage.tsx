@@ -366,7 +366,7 @@ export function ResourceListPage(props: {
           <input spellCheck={false} autoCorrect="off" autoCapitalize="off" className="w-32 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/80" placeholder={t("resource.list.filterPlaceholder")} value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
         {/* one item, so that these wrap together */}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {picked.size > 0 && (
             <>
               <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{t("resource.list.selected", { count: picked.size })}</span>

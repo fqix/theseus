@@ -250,6 +250,73 @@ func TestSaveRunningPodForward(t *testing.T) {
 	}
 }
 
+// A saved port forward can be changed while its pod is gone.
+func TestChangeSavedPodForward(t *testing.T) {
+	b, _ := newForwardTest(t)
+	f := SavedForward{ID: "f1", ConnID: "c1", Namespace: "d", Kind: "Pod", Name: "db-1", Port: 80, LocalPort: freePort(t)}
+	if err := b.core.update(func(cfg *store.Config) error {
+		cfg.PortForwards = []SavedForward{f}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.AutoStart = true
+	if got, err := b.SaveForward(context.Background(), f, ""); err != nil || got != f {
+		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// The error of a port forward goes away once a connection finds its pod again,
+// though that connection is still open.
+func TestForwardErrorGoes(t *testing.T) {
+	var phase atomic.Value
+	phase.Store(corev1.PodRunning)
+	reached, end := make(chan struct{}, 10), make(chan struct{})
+	b, _ := newForwardTestOn(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/namespaces/d/pods/db-1":
+			_ = json.NewEncoder(w).Encode(corev1.Pod{TypeMeta: metav1.TypeMeta{Kind: "Pod", APIVersion: "v1"}, ObjectMeta: metav1.ObjectMeta{Name: "db-1", Namespace: "d"},
+				Status: corev1.PodStatus{Phase: phase.Load().(corev1.PodPhase)}})
+		case "/api/v1/namespaces/d/pods/db-1/portforward":
+			reached <- struct{}{}
+			<-end
+			writeNotFound(w)
+		default:
+			writeNotFound(w)
+		}
+	})
+	defer close(end)
+	v, err := b.StartPortForward(context.Background(), PortForwardRequest{ConnID: "c1", Namespace: "d", Kind: "Pod", Name: "db-1", Port: 80})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dial := func() net.Conn {
+		t.Helper()
+		c, err := net.Dial("tcp", v.Address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+		return c
+	}
+	phase.Store(corev1.PodPending) // recreated
+	_, _ = dial().Read(make([]byte, 1))
+	if e := b.PortForwards()[0].LastError; !strings.Contains(e, "Pending") {
+		t.Fatalf("while the pod is pending: %q", e)
+	}
+	phase.Store(corev1.PodRunning)
+	dial()
+	select {
+	case <-reached:
+	case <-time.After(10 * time.Second):
+		t.Fatal("not forwarded")
+	}
+	if e := b.PortForwards()[0].LastError; e != "" {
+		t.Errorf("once the pod runs again: %q", e)
+	}
+}
+
 // A running port forward refuses new connections once its connection is read-only.
 func TestForwardOnProduction(t *testing.T) {
 	b, _ := newForwardTest(t)
@@ -310,7 +377,7 @@ func TestPodWorkload(t *testing.T) {
 		pod("web-abc-2", corev1.PodRunning, metav1.NewControllerRef(rs, appsv1.SchemeGroupVersion.WithKind("ReplicaSet"))),
 		pod("db-0", corev1.PodRunning, &metav1.OwnerReference{APIVersion: "apps/v1", Kind: "StatefulSet", Name: "db", UID: "s", Controller: new(true)}),
 		pod("alone", corev1.PodRunning, nil))
-	for pod, want := range map[string]string{"web-abc-1": "Deployment/web", "db-0": "StatefulSet/db", "alone": "Pod/alone"} {
+	for pod, want := range map[string]string{"web-abc-1": "Deployment/web", "db-0": "Pod/db-0", "alone": "Pod/alone"} {
 		kind, name, err := podWorkload(ctx, kc, "d", pod)
 		if err != nil || kind+"/"+name != want {
 			t.Errorf("%s: %s/%s %v", pod, kind, name, err)

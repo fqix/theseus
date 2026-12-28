@@ -19,7 +19,7 @@ export function MCPClientSetup({ clients, children }: { clients: MCPClient[]; ch
   const copied = last === text;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Select value={client.id} onValueChange={setId}>
           <SelectTrigger className="h-8 w-44 shrink-0" aria-label={t("common.mcpClient.label")}>
             <SelectValue />
@@ -33,11 +33,11 @@ export function MCPClientSetup({ clients, children }: { clients: MCPClient[]; ch
           </SelectContent>
         </Select>
         {client.command ? (
-          <code className="selectable min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1.5 font-mono text-xs" title={client.command}>
+          <code className="selectable min-w-0 flex-1 basis-40 truncate rounded-md bg-muted px-2 py-1.5 font-mono text-xs" title={client.command}>
             {client.command}
           </code>
         ) : (
-          <span className="min-w-0 flex-1 text-xs text-muted-foreground">
+          <span className="min-w-0 flex-1 basis-40 text-xs text-muted-foreground">
             {client.config_path ? t("common.mcpClient.addToFile", { path: client.config_path }) : t("common.mcpClient.addToConfig")}
           </span>
         )}

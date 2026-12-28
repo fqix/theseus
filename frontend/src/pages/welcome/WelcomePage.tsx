@@ -49,7 +49,8 @@ export function WelcomePage(props: {
   const conns = props.connections;
   const remoteHosts = new Set(conns.filter((c) => c.mode !== "direct").map((c) => c.ssh?.host)).size;
   return (
-    <div className="relative min-h-full overflow-hidden">
+    // a container: columns go by the page's width, which the side panel narrows
+    <div className="@container relative min-h-full overflow-hidden">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,color-mix(in_oklab,var(--primary)_11%,transparent),transparent)]"
@@ -66,7 +67,7 @@ export function WelcomePage(props: {
               <p className="text-xs text-muted-foreground">{t("welcome.heroSubtitle")}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={props.onImport}>
               <FileDownIcon /> {t("shell.toolbar.importKubeconfig")}
             </Button>
@@ -77,7 +78,7 @@ export function WelcomePage(props: {
         </div>
 
         {/* Metrics */}
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 @min-[40rem]:grid-cols-3">
           <Stat
             icon={<LayersIcon className="size-4" />}
             toneClass="bg-primary/12 text-primary ring-primary/20"
@@ -99,7 +100,7 @@ export function WelcomePage(props: {
         </div>
 
         {/* Recent connections & Shortcuts */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.65fr_1fr]">
+        <div className="grid grid-cols-1 gap-4 @min-[46rem]:grid-cols-[1.65fr_1fr]">
           <Card className="overflow-hidden">
             <CardHeader>{t("welcome.quickStart")}</CardHeader>
             {conns.length === 0 ? (

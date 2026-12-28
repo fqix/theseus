@@ -349,7 +349,7 @@ export function ChartsView({ onInstall }: { onInstall: (c?: HelmChart) => void }
   return (
     <div className="flex h-full min-h-0 flex-col">
       <form
-        className="flex shrink-0 items-center gap-2 border-b border-border/75 bg-muted/15 px-3.5 py-2"
+        className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/75 bg-muted/15 px-3.5 py-2"
         onSubmit={(e) => {
           e.preventDefault();
           void search(query.trim());
