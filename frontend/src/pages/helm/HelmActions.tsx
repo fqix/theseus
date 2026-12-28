@@ -1,7 +1,7 @@
 // Helm changes, run with the helm command through Theseus's local proxy:
 // upgrade or install (with a values editor and a dry run), rollback,
 // uninstall; plus the chart search and the repositories.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LoaderCircleIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { BrowseService, errorMessage, type ConnectionView, type HelmChart, type HelmRepo } from "@/api";
 import { Field, Notice } from "@/components/common";
@@ -23,14 +23,15 @@ function Output({ text }: { text: string }) {
 /**
  * Upgrades a release, or installs a chart (install). The chart reference and
  * version come from the added repositories; values start from the release's
- * own (or the chart's defaults when installing).
+ * own, or from the chart's defaults when installing, of which the release keeps
+ * only what was changed.
  */
 export function UpgradeDialog(props: {
   conn: ConnectionView;
   install?: boolean;
   namespace: string;
   name?: string;
-  chart: string; // repo/chart, or the bare chart name of a release to look up
+  chart: string; // repo/chart, or the bare chart name of a release to look up; empty to type one
   version?: string;
   values?: string;
   onClose: () => void;
@@ -44,6 +45,13 @@ export function UpgradeDialog(props: {
   const [versions, setVersions] = useState<HelmChart[]>([]);
   const [version, setVersion] = useState(props.version ?? "");
   const [values, setValues] = useState(props.values ?? "");
+  // installing: the default values the editor started from, and those of the chart and version chosen now
+  const [base, setBase] = useState("");
+  const [defaults, setDefaults] = useState<string | null>(null); // null: not loaded
+  const [loadingDefaults, setLoadingDefaults] = useState(false);
+  const [defaultsError, setDefaultsError] = useState("");
+  const edited = useRef(false);
+  edited.current = values !== base;
   const [createNS, setCreateNS] = useState(false);
   const [busy, setBusy] = useState(false);
   const [output, setOutput] = useState("");
@@ -52,7 +60,7 @@ export function UpgradeDialog(props: {
 
   // a release only knows its chart's name: find the repositories that have it
   useEffect(() => {
-    if (props.chart.includes("/")) return;
+    if (props.install || props.chart.includes("/")) return;
     BrowseService.HelmSearch(props.chart, false)
       .then((cs) => {
         const names = (cs ?? []).map((c) => c.name).filter((n) => n.endsWith("/" + props.chart));
@@ -60,7 +68,7 @@ export function UpgradeDialog(props: {
         if (names.length > 0) setChart((c) => c || names[0]);
       })
       .catch((e) => setError(errorMessage(e)));
-  }, [props.chart]);
+  }, [props.install, props.chart]);
 
   useEffect(() => {
     if (!chart.includes("/") || chart.startsWith("oci://")) {
@@ -72,13 +80,36 @@ export function UpgradeDialog(props: {
       .catch(() => setVersions([]));
   }, [chart]);
 
-  // installing: start from the chart's default values
+  // installing: start from the chart's default values, unless the user changed them already
+  const startFrom = (v: string) => {
+    setBase(v);
+    setValues(v);
+  };
   useEffect(() => {
-    if (!props.install || !chart || props.values) return;
-    BrowseService.HelmShowValues(chart, version)
-      .then((v) => setValues(v))
-      .catch(() => {});
-  }, [props.install, chart, version, props.values]);
+    if (!props.install) return;
+    if (!edited.current) startFrom("");
+    setDefaults(null);
+    setDefaultsError("");
+    setLoadingDefaults(!!chart);
+    if (!chart) return;
+    let stale = false;
+    // once typing pauses
+    const timer = setTimeout(() => {
+      BrowseService.HelmShowValues(chart, version)
+        .then((text) => {
+          if (stale) return;
+          const v = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"); // as the editor does, or it would count as an edit
+          setDefaults(v);
+          if (!edited.current) startFrom(v);
+        })
+        .catch((e) => !stale && setDefaultsError(errorMessage(e)))
+        .finally(() => !stale && setLoadingDefaults(false));
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [props.install, chart, version]);
 
   const run = async (dryRun: boolean) => {
     setBusy(true);
@@ -92,6 +123,7 @@ export function UpgradeDialog(props: {
         chart,
         version,
         values,
+        defaults: base,
         install: !!props.install,
         create_namespace: createNS,
         dry_run: dryRun,
@@ -144,7 +176,7 @@ export function UpgradeDialog(props: {
                     </SelectContent>
                   </Select>
                 ) : (
-                  <Input value={chart} onChange={(e) => setChart(e.target.value.trim())} placeholder="bitnami/nginx" />
+                  <Input value={chart} onChange={(e) => setChart(e.target.value.trim())} placeholder={props.install && !props.chart ? "oci://ghcr.io/org/chart" : "bitnami/nginx"} />
                 )}
               </Field>
               <Field label={t("helm.upgrade.version")} hint={t("helm.upgrade.versionHint")}>
@@ -176,6 +208,20 @@ export function UpgradeDialog(props: {
                 {t("helm.upgrade.createNamespace")}
               </Label>
             )}
+            {loadingDefaults && (
+              <p className="flex items-center gap-2 text-[13px] text-muted-foreground" role="status">
+                <LoaderCircleIcon className="size-4 animate-spin" /> {t("helm.upgrade.loadingDefaults")}
+              </p>
+            )}
+            {defaultsError && <Notice kind="warning" className="whitespace-pre-wrap">{t("helm.upgrade.defaultsError", { error: defaultsError })}</Notice>}
+            {defaults !== null && defaults !== base && (
+              <Notice kind="info">
+                {t("helm.upgrade.editsKept")}{" "}
+                <Button variant="link" size="xs" className="h-auto p-0" onClick={() => startFrom(defaults)}>
+                  {t("helm.upgrade.dropEdits")}
+                </Button>
+              </Notice>
+            )}
             <Field label={t("helm.upgrade.values")} hint={props.install ? t("helm.upgrade.valuesInstallHint") : t("helm.upgrade.valuesUpgradeHint")}>
               <YamlEditor className="h-64 rounded-lg border border-border/85" value={values} onChange={setValues} />
             </Field>
@@ -192,10 +238,10 @@ export function UpgradeDialog(props: {
               <Button variant="outline" disabled={busy} onClick={props.onClose}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="outline" disabled={busy || !chart || !name} onClick={() => void run(true)}>
+              <Button variant="outline" disabled={busy || loadingDefaults || !chart || !name} onClick={() => void run(true)}>
                 {t("common.preview")}
               </Button>
-              <Button disabled={busy || !chart || !name} onClick={() => void run(false)}>
+              <Button disabled={busy || loadingDefaults || !chart || !name} onClick={() => void run(false)}>
                 {busy && <LoaderCircleIcon className="animate-spin" />}
                 {props.install ? t("helm.upgrade.install") : t("helm.upgrade.upgrade")}
               </Button>
@@ -279,8 +325,8 @@ export function HelmConfirmDialog(props: {
   );
 }
 
-/** Searches the added repositories; a chart opens the install dialog. */
-export function ChartsView({ onInstall }: { onInstall: (c: HelmChart) => void }) {
+/** Searches the added repositories; a chart opens the install dialog, as does the button for a chart in none of them. */
+export function ChartsView({ onInstall }: { onInstall: (c?: HelmChart) => void }) {
   const t = useT();
   const [query, setQuery] = useState("");
   const [charts, setCharts] = useState<HelmChart[] | null>(null);
@@ -314,6 +360,9 @@ export function ChartsView({ onInstall }: { onInstall: (c: HelmChart) => void })
           <input spellCheck={false} autoCorrect="off" autoCapitalize="off" className="w-64 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/80" placeholder={t("helm.charts.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         {busy && <LoaderCircleIcon className="size-4 animate-spin text-primary" />}
+        <Button type="button" variant="outline" size="sm" className="ml-auto" title={t("helm.charts.installOCITip")} onClick={() => onInstall()}>
+          <PlusIcon /> {t("helm.charts.installOCI")}
+        </Button>
       </form>
       {error && <Notice kind="error" className="m-3 whitespace-pre-wrap">{error}</Notice>}
       <div className="min-h-0 flex-1 overflow-auto">

@@ -1119,6 +1119,11 @@ export interface HelmUpgradeRequest {
      * YAML; replaces the release's values
      */
     "values": string;
+
+    /**
+     * the chart's default values that Values were edited from, if they were: only what differs is given to helm
+     */
+    "defaults": string;
     "install": boolean;
     "create_namespace": boolean;
 

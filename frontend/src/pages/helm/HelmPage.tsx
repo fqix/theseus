@@ -114,7 +114,7 @@ export function HelmPage({ conn, initialView }: { conn: ConnectionView; initialV
           <ChartsView
             onInstall={(c) => {
               if (isReadOnly(conn)) setError(readOnlyReason(conn));
-              else setInstalling({ chart: c.name, version: c.version });
+              else setInstalling({ chart: c?.name ?? "", version: c?.version ?? "" });
             }}
           />
         </div>

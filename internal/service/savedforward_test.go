@@ -8,7 +8,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,7 +38,7 @@ func newForwardTest(t *testing.T) (*BrowseService, *store.Store) {
 	t.Helper()
 	pod := corev1.Pod{TypeMeta: metav1.TypeMeta{Kind: "Pod", APIVersion: "v1"}, ObjectMeta: metav1.ObjectMeta{Name: "web-1", Namespace: "d", Labels: map[string]string{"app": "web"}},
 		Status: corev1.PodStatus{Phase: corev1.PodRunning}}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return newForwardTestOn(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/v1/namespaces/d/services/web":
@@ -45,10 +47,20 @@ func newForwardTest(t *testing.T) (*BrowseService, *store.Store) {
 		case "/api/v1/namespaces/d/pods":
 			_ = json.NewEncoder(w).Encode(corev1.PodList{TypeMeta: metav1.TypeMeta{Kind: "PodList", APIVersion: "v1"}, Items: []corev1.Pod{pod}})
 		default:
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}`))
+			writeNotFound(w)
 		}
-	}))
+	})
+}
+
+func writeNotFound(w http.ResponseWriter) {
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}`))
+}
+
+// newForwardTestOn has a connection "c1", and "c2" for production, to a cluster that api serves.
+func newForwardTestOn(t *testing.T, api http.HandlerFunc) (*BrowseService, *store.Store) {
+	t.Helper()
+	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)
 	core, st := newCore(t, func(o *Options) { o.Emit = func(string, any) {} })
 	ref := store.NewSecretRef()
@@ -167,6 +179,77 @@ func TestSavedForwards(t *testing.T) {
 	}
 }
 
+// A pod's port forward that is saved while it runs follows the pod's workload
+// from then on, as the saved one does.
+func TestSaveRunningPodForward(t *testing.T) {
+	ctx := context.Background()
+	var gone atomic.Bool            // the pod web-abc-1
+	dialed := make(chan string, 10) // pods that were asked for a port forward
+	b, _ := newForwardTestOn(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		d := &appsv1.Deployment{TypeMeta: metav1.TypeMeta{Kind: "Deployment", APIVersion: "apps/v1"}, ObjectMeta: metav1.ObjectMeta{Name: "web", Namespace: "d", UID: "d"},
+			Spec: appsv1.DeploymentSpec{Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "web"}}}}
+		rs := &appsv1.ReplicaSet{TypeMeta: metav1.TypeMeta{Kind: "ReplicaSet", APIVersion: "apps/v1"}, ObjectMeta: metav1.ObjectMeta{Name: "web-abc", Namespace: "d", UID: "rs",
+			OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(d, appsv1.SchemeGroupVersion.WithKind("Deployment"))}}}
+		pod := func(name string) corev1.Pod {
+			return corev1.Pod{TypeMeta: metav1.TypeMeta{Kind: "Pod", APIVersion: "v1"}, ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "d", Labels: map[string]string{"app": "web"},
+				OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(rs, appsv1.SchemeGroupVersion.WithKind("ReplicaSet"))}}, Status: corev1.PodStatus{Phase: corev1.PodRunning}}
+		}
+		pods := []corev1.Pod{pod("web-abc-0")}
+		if !gone.Load() {
+			pods = append(pods, pod("web-abc-1"))
+		}
+		switch r.URL.Path {
+		case "/api/v1/namespaces/d/pods/web-abc-1":
+			_ = json.NewEncoder(w).Encode(pod("web-abc-1"))
+		case "/api/v1/namespaces/d/pods":
+			_ = json.NewEncoder(w).Encode(corev1.PodList{TypeMeta: metav1.TypeMeta{Kind: "PodList", APIVersion: "v1"}, Items: pods})
+		case "/apis/apps/v1/namespaces/d/replicasets/web-abc":
+			_ = json.NewEncoder(w).Encode(rs)
+		case "/apis/apps/v1/namespaces/d/deployments/web":
+			_ = json.NewEncoder(w).Encode(d)
+		default:
+			if p, ok := strings.CutSuffix(r.URL.Path, "/portforward"); ok {
+				select {
+				case dialed <- path.Base(p):
+				default:
+				}
+			}
+			writeNotFound(w)
+		}
+	})
+	v, err := b.StartPortForward(ctx, PortForwardRequest{ConnID: "c1", Namespace: "d", Kind: "Pod", Name: "web-abc-1", Port: 80})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.SaveForward(ctx, SavedForward{ConnID: "c1", Namespace: "d", Kind: v.Kind, Name: v.Name, Port: v.Port, LocalPort: v.LocalPort}, v.ID); err != nil {
+		t.Fatal(err)
+	}
+	if l := b.PortForwards(); len(l) != 1 || l[0].Kind != "Deployment" || l[0].Name != "web" {
+		t.Errorf("running: %+v", l)
+	}
+	for _, want := range []string{"web-abc-1", "web-abc-0"} {
+		c, err := net.Dial("tcp", v.Address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = c.Read(make([]byte, 1)) // until it is closed, as the port forward fails here
+		c.Close()
+		select {
+		case p := <-dialed:
+			if p != want {
+				t.Errorf("forwarded to %s, want %s", p, want)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("not forwarded: %+v", b.PortForwards())
+		}
+		for len(dialed) > 0 { // tried again with SPDY
+			<-dialed
+		}
+		gone.Store(true)
+	}
+}
+
 // A running port forward refuses new connections once its connection is read-only.
 func TestForwardOnProduction(t *testing.T) {
 	b, _ := newForwardTest(t)
@@ -233,13 +316,13 @@ func TestPodWorkload(t *testing.T) {
 			t.Errorf("%s: %s/%s %v", pod, kind, name, err)
 		}
 	}
-	if p, err := workloadPod(ctx, kc, "d", "Deployment", "web"); err != nil || p.Name != "web-abc-2" {
+	if p, err := workloadPod(ctx, kc, "d", "Deployment", "web", ""); err != nil || p.Name != "web-abc-2" {
 		t.Errorf("running pod: %s %v", p, err)
 	}
 	_ = kc.CoreV1().Pods("d").Delete(ctx, "web-abc-2", metav1.DeleteOptions{})
 	_ = kc.CoreV1().Pods("d").Delete(ctx, "db-0", metav1.DeleteOptions{})
 	_ = kc.CoreV1().Pods("d").Delete(ctx, "alone", metav1.DeleteOptions{})
-	if _, err := workloadPod(ctx, kc, "d", "Deployment", "web"); err == nil || !strings.Contains(err.Error(), "no running pods") {
+	if _, err := workloadPod(ctx, kc, "d", "Deployment", "web", ""); err == nil || !strings.Contains(err.Error(), "no running pods") {
 		t.Errorf("none running: %v", err)
 	}
 }

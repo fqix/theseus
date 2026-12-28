@@ -567,9 +567,14 @@ function PluginsSection({ onChanged }: { onChanged: () => void }) {
           )}
         </div>
       ))}
-      {(official.error || (official.data ?? []).length > 0) && (
+      {(official.error || !official.data || official.data.length > 0) && (
         <div className="flex flex-col gap-2">
           <h4 className="text-sm font-semibold">{t("settings.plugins.official")}</h4>
+          {!official.data && official.loading && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+              <LoaderCircleIcon className="size-4 animate-spin" /> {t("common.loading")}
+            </p>
+          )}
           {official.error && <Notice kind="warning">{t("settings.plugins.officialError", { error: official.error })}</Notice>}
           {(official.data ?? []).map((p) => (
             <div key={p.name} className="rounded-lg border p-3">

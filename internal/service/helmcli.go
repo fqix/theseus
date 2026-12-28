@@ -96,9 +96,10 @@ type HelmUpgradeRequest struct {
 	ConnID          string `json:"conn_id"`
 	Namespace       string `json:"namespace"`
 	Name            string `json:"name"`
-	Chart           string `json:"chart"`   // repo/chart, an oci:// reference or a URL
-	Version         string `json:"version"` // empty is the latest
-	Values          string `json:"values"`  // YAML; replaces the release's values
+	Chart           string `json:"chart"`    // repo/chart, an oci:// reference or a URL
+	Version         string `json:"version"`  // empty is the latest
+	Values          string `json:"values"`   // YAML; replaces the release's values
+	Defaults        string `json:"defaults"` // the chart's default values that Values were edited from, if they were: only what differs is given to helm
 	Install         bool   `json:"install"`
 	CreateNamespace bool   `json:"create_namespace"`
 	DryRun          bool   `json:"dry_run"` // render and validate with the API server, change nothing
@@ -116,7 +117,12 @@ func (s *BrowseService) HelmUpgrade(ctx context.Context, r HelmUpgradeRequest) (
 	if err := s.helmWrite(r.ConnID, r.Name); err != nil {
 		return "", err
 	}
-	args := []string{"upgrade", r.Name, r.Chart, "--namespace", r.Namespace}
+	values, err := helm.Overrides(r.Values, r.Defaults)
+	if err != nil {
+		return "", err
+	}
+	// without --reset-values, helm keeps the release's values when none are given
+	args := []string{"upgrade", r.Name, r.Chart, "--namespace", r.Namespace, "--reset-values"}
 	if r.Install {
 		args = []string{"install", r.Name, r.Chart, "--namespace", r.Namespace}
 		if r.CreateNamespace {
@@ -126,14 +132,14 @@ func (s *BrowseService) HelmUpgrade(ctx context.Context, r HelmUpgradeRequest) (
 	if r.Version != "" {
 		args = append(args, "--version", r.Version)
 	}
-	if strings.TrimSpace(r.Values) != "" {
+	if strings.TrimSpace(values) != "" {
 		dir, err := os.MkdirTemp("", "theseus-values-")
 		if err != nil {
 			return "", err
 		}
 		defer os.RemoveAll(dir)
 		f := filepath.Join(dir, "values.yaml")
-		if err := os.WriteFile(f, []byte(r.Values), 0o600); err != nil {
+		if err := os.WriteFile(f, []byte(values), 0o600); err != nil {
 			return "", err
 		}
 		args = append(args, "--values", f)
