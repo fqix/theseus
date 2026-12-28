@@ -40,6 +40,8 @@ func TestHealth(t *testing.T) {
 		pod("done", time.Hour, corev1.PodStatus{Phase: corev1.PodSucceeded}),
 		pod("starting", 10*time.Second, corev1.PodStatus{Phase: corev1.PodPending}),
 		pod("crashing", 10*time.Second, corev1.PodStatus{Phase: corev1.PodRunning, ContainerStatuses: []corev1.ContainerStatus{{State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}}}}}),
+		pod("rebooted", 72*time.Hour, corev1.PodStatus{Phase: corev1.PodRunning, Conditions: ready, ContainerStatuses: []corev1.ContainerStatus{{Name: "c", RestartCount: 9, LastTerminationState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Unknown", ExitCode: 255, FinishedAt: metav1.NewTime(now.Add(-time.Hour))}}}}}),
+		pod("pulling", time.Hour, corev1.PodStatus{Phase: corev1.PodPending, ContainerStatuses: []corev1.ContainerStatus{{Name: "c", State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff", Message: "not found"}}}}}),
 		pod("unready", time.Hour, corev1.PodStatus{Phase: corev1.PodRunning}),
 		pod("restarting", 72*time.Hour, corev1.PodStatus{Phase: corev1.PodRunning, Conditions: ready, ContainerStatuses: restarted(time.Hour)}),
 		pod("unschedulable", time.Hour, corev1.PodStatus{Phase: corev1.PodPending, Conditions: []corev1.PodCondition{{Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Reason: "Unschedulable", Message: "0/2 nodes"}}}),
@@ -67,9 +69,10 @@ func TestHealth(t *testing.T) {
 		}
 		return b.String()
 	}
-	got := render(Health(context.Background(), kc, "", nil, now))
+	all := Health(context.Background(), kc, "", nil, now)
+	got := render(all)
 	want := `Nodes: node/bad=NotReady node/bad=DiskPressure node/bad=Cordoned
-Pods: pod/crashing=CrashLoopBackOff pod/restarting=Restarting pod/unready=NotReady pod/unschedulable=Unschedulable
+Pods: pod/crashing=CrashLoopBackOff pod/pulling=ImagePullBackOff pod/unready=NotReady pod/unschedulable=Unschedulable pod/restarting=Restarting
 Deployments: deployment.apps/short=NotAvailable
 StatefulSets:
 DaemonSets: daemonset.apps/agent=NotReady
@@ -80,6 +83,12 @@ Warning events: pod/p=BackOff pod/p=Failed
 `
 	if got != want {
 		t.Errorf("got\n%swant\n%s", got, want)
+	}
+
+	for _, p := range all[1].Problems {
+		if want := "for 60m, container c: not found"; p.Name == "pulling" && p.Detail != want {
+			t.Errorf("detail of a failed pull: got %q, want %q", p.Detail, want)
+		}
 	}
 
 	// one namespace: no nodes; what may not be read is left out

@@ -6,8 +6,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { LoaderCircleIcon, RefreshCwIcon, StethoscopeIcon } from "lucide-react";
 import { BrowseService, errorMessage, type ConnectionView, type Health, type HealthCheck, type HealthProblem } from "@/api";
 import { Notice } from "@/components/common";
+import { NamespacePicker } from "@/components/common/NamespacePicker";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tip } from "@/components/ui/tooltip";
 import { useT } from "@/i18n";
 import { DiagnoseDialog } from "@/pages/object/DiagnoseDialog";
@@ -18,8 +18,6 @@ import { cn } from "@/utils";
 import { statusTone, TONE_TEXT, type ObjectTarget, type Tone } from "@/utils/k8s";
 import { ALERTS, EVENTS, useCheckLabel, verdict } from "./checks";
 import { forgetMissingNamespaces, useNamespace } from "@/utils/namespaces";
-
-const ALL = "__all__";
 
 export function HealthPage({ conn }: { conn: ConnectionView }) {
   const t = useT();
@@ -113,19 +111,7 @@ export function HealthPage({ conn }: { conn: ConnectionView }) {
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
         <span className="text-[13.5px] font-semibold tracking-tight">{t("health.title")}</span>
-        <Select value={namespace || ALL} onValueChange={(ns) => setNamespace(ns === ALL ? "" : ns)}>
-          <SelectTrigger className="h-8 w-52">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t("common.allNamespaces")}</SelectItem>
-            {(!namespace || namespaces.includes(namespace) ? namespaces : [namespace, ...namespaces]).map((n) => (
-              <SelectItem key={n} value={n}>
-                {n}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <NamespacePicker single all={namespaces} selected={namespace ? [namespace] : []} onChange={(ns) => setNamespace(ns[0] ?? "")} />
         <div className="flex-1" />
         <Button variant="outline" size="sm" disabled={loading} onClick={() => void load()}>
           {loading ? <LoaderCircleIcon className="animate-spin text-primary" /> : <RefreshCwIcon />} {t("health.again")}
