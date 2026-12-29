@@ -112,6 +112,8 @@ export const shell = {
     health: "Health · {name}",
     helm: "Helm · {conn}",
     helmCharts: "Helm Charts · {conn}",
+    pin: "Keep Open",
+    pinned: "Kept open",
     closeTab: "Close tab",
     closeOthers: "Close Others",
     closeRight: "Close Tabs to the Right",

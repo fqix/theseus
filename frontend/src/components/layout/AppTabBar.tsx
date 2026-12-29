@@ -1,6 +1,6 @@
 // Workspace tabs rendered inline inside the unified top chrome.
 import { useEffect, useRef } from "react";
-import { CpuIcon, HeartPulseIcon, LayoutDashboardIcon, LayoutGridIcon, PackageIcon, PuzzleIcon, ServerIcon, XIcon } from "lucide-react";
+import { CpuIcon, HeartPulseIcon, LayoutDashboardIcon, LayoutGridIcon, PackageIcon, PinIcon, PuzzleIcon, ServerIcon, XIcon } from "lucide-react";
 import type { ConnectionView, Environment } from "@/api";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { t, useT } from "@/i18n";
@@ -42,9 +42,12 @@ export function AppTabBar(props: {
   environments: Environment[];
   onActivate: (id: string) => void;
   onClose: (ids: string[], anchor?: string) => void;
+  onPin: (id: string) => void;
 }) {
   useT();
   const strip = useRef<HTMLDivElement>(null);
+  // the tab a double click began on: closing one moves the next under the pointer, where a second quick click must not pin it
+  const clicked = useRef("");
   // keep the active tab in view when it changes, and when the strip gets narrower
   useEffect(() => {
     const el = strip.current;
@@ -94,7 +97,11 @@ export function AppTabBar(props: {
               <div
                 role="tab"
                 aria-selected={active}
-                onClick={() => props.onActivate(tab.id)}
+                onClick={(e) => {
+                  if (e.detail === 1) clicked.current = tab.id;
+                  props.onActivate(tab.id);
+                }}
+                onDoubleClick={() => clicked.current === tab.id && props.onPin(tab.id)}
                 onAuxClick={(e) => e.button === 1 && !fixed && props.onClose([tab.id])}
                 className={cn(
                   "group relative flex h-7 max-w-[230px] min-w-[140px] cursor-default items-center gap-1.5 rounded-lg px-2.5 text-xs transition-all",
@@ -112,6 +119,7 @@ export function AppTabBar(props: {
                 <span className="min-w-0 flex-1 truncate" title={tabTitle(tab, props.connections)}>
                   {tabTitle(tab, props.connections)}
                 </span>
+                {tab.pinned && <PinIcon className="size-3 shrink-0 text-muted-foreground" aria-label={t("shell.tabs.pinned")} />}
                 {!fixed && (
                   <button
                     className={cn(
@@ -120,6 +128,7 @@ export function AppTabBar(props: {
                     )}
                     onClick={(e) => {
                       e.stopPropagation();
+                      clicked.current = "";
                       props.onClose([tab.id]);
                     }}
                     aria-label={t("shell.tabs.closeTab")}
@@ -130,6 +139,8 @@ export function AppTabBar(props: {
               </div>
             </ContextMenuTrigger>
             <ContextMenuContent>
+              <ContextMenuItem disabled={tab.pinned} onSelect={() => props.onPin(tab.id)}>{t("shell.tabs.pin")}</ContextMenuItem>
+              <ContextMenuSeparator />
               <ContextMenuItem disabled={fixed} onSelect={() => props.onClose([tab.id])}>{t("common.close")}</ContextMenuItem>
               <ContextMenuItem disabled={others.length === 0} onSelect={() => props.onClose(others, tab.id)}>
                 {t("shell.tabs.closeOthers")}

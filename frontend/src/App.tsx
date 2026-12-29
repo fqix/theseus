@@ -44,7 +44,7 @@ import { resourceIcon } from "@/utils/resourceIcons";
 import { connLabel, isReadOnly } from "@/utils/connection";
 import { envOf, findEnv } from "@/utils/environment";
 import { chooseNamespaces } from "@/utils/namespaces";
-import { loadWorkspace, saveWorkspace } from "@/utils/workspace";
+import { loadWorkspace, placeTab, saveWorkspace } from "@/utils/workspace";
 
 const isMac = System.IsMac();
 
@@ -204,24 +204,25 @@ export default function App() {
   }, [tabs, activeTab]);
 
   const openTab = (t: Tab) => {
-    setTabs((ts) => (ts.some((x) => x.id === t.id) ? ts : [...ts, t]));
+    setTabs((ts) => placeTab(ts, t));
     setActiveTab(t.id);
   };
+  const pinTab = (id: string) => setTabs((ts) => ts.map((t) => (t.id === id ? { ...t, pinned: true } : t)));
   const shown = (t: Tab) => !focus || t.connId === focus.id; // in the tab bar
   const connectionTab = (id: string): Tab => ({ id: `conn:${id}`, kind: "connection", connId: id });
   // closeTabs closes the given tabs. If the active one goes, the anchor (the tab
-  // the action came from) takes over when it stays open, else its neighbour; an
-  // entered cluster without others gets its connection page.
-  const closeTabs = (ids: string[], anchor?: string) => {
+  // the action came from) takes over when it stays open, else its neighbour, else
+  // home: the connection page of the entered cluster.
+  const closeTabs = (ids: string[], anchor?: string, home = focus && connectionTab(focus.id)) => {
     const drop = new Set(ids);
+    for (const [conn, t] of Object.entries(lastTabs.current)) if (drop.has(t.id)) delete lastTabs.current[conn];
     setTabs((ts) => {
       const next = ts.filter((t) => !drop.has(t.id));
       if (!activeTab || !drop.has(activeTab)) return next;
       const left = next.filter(shown);
-      if (focus && left.length === 0) {
-        const home = connectionTab(focus.id);
+      if (home && left.length === 0) {
         setActiveTab(home.id);
-        return [...next, home];
+        return placeTab(next, home);
       }
       const i = ts.filter(shown).findIndex((t) => t.id === activeTab);
       const keep = left.find((t) => t.id === anchor) ?? left[Math.min(i, left.length - 1)];
@@ -254,13 +255,20 @@ export default function App() {
     }
   };
 
-  // what keeps a connection in use: loaded types, pages that read the cluster, and shells
+  // the tab each connection was left at, which another page may have replaced since;
+  // not its connection page, which a click in the sidebar opens
+  const lastTabs = useRef<Record<string, Tab>>({});
+  useEffect(() => {
+    if (active?.connId && active.kind !== "connection") lastTabs.current[active.connId] = active;
+  }, [active]);
+  // what keeps a connection in use: loaded types, pages that read the cluster (also a replaced one), and shells
   const usesCluster = (t: Tab) => t.kind !== "connection" && t.kind !== "environment" && !dormant.has(t.id);
   const isShell = (t: TerminalEntry) => t.kind !== "create"; // an editor only holds text, which may be unsaved
   // port forwards too: saved ones can be started from a connection's page, with no other tab open
   const connected = new Set([
     ...Object.keys(types),
     ...tabs.filter(usesCluster).map((t) => t.connId),
+    ...Object.keys(lastTabs.current),
     ...terms.filter(isShell).map((t) => t.connId),
     ...forwards.running.map((f) => f.conn_id),
   ]);
@@ -297,16 +305,11 @@ export default function App() {
   const lost = (c: ConnectionView, error: string) => {
     if (connectedRef.current.has(c.id)) setStatuses((s) => (s[c.id] && s[c.id].state !== "ok" ? s : { ...s, [c.id]: failed(error, true) }));
   };
-  // the tab each connection was left at; not its connection page, which a click in the sidebar opens
-  const lastTabs = useRef<Record<string, string>>({});
-  useEffect(() => {
-    if (active?.connId && active.kind !== "connection") lastTabs.current[active.connId] = active.id;
-  }, [active]);
   // entering a cluster goes back to where it was left, and shows its menu, for which it connects
   const enter = (c: ConnectionView) => {
     setFocused(true);
     const own = tabs.filter((t) => t.connId === c.id && t.kind !== "connection");
-    openTab(own.find((t) => t.id === lastTabs.current[c.id]) ?? own[own.length - 1] ?? connectionTab(c.id));
+    openTab(lastTabs.current[c.id] ?? own[own.length - 1] ?? connectionTab(c.id));
     if (!types[c.id]?.items && !types[c.id]?.loading) void loadTypes(c);
   };
   // the entered cluster may come into use by a tab, also by one of the last session
@@ -319,7 +322,9 @@ export default function App() {
     closeTabs(
       tabs.filter((t) => t.connId === c.id && usesCluster(t)).map((t) => t.id),
       `conn:${c.id}`,
+      connectionTab(c.id),
     );
+    delete lastTabs.current[c.id];
     const left = terms.filter((t) => t.connId !== c.id || !isShell(t));
     setTerms(left);
     if (left.length === 0) setTermOpen(false);
@@ -705,6 +710,7 @@ export default function App() {
               onOpenPluginPage={openPluginPage}
               onOpenHelm={openHelm}
               onOpenTerminal={openTerminal}
+              onPinTab={pinTab}
             />
 
             <div
@@ -725,6 +731,7 @@ export default function App() {
                 environments={envs.data ?? []}
                 onActivateTab={setActiveTab}
                 onCloseTabs={closeTabs}
+                onPinTab={pinTab}
                 onOpenPalette={() => setPaletteOpen(true)}
                 panelOpen={panelOpen}
                 panelView={panelView}
