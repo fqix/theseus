@@ -28,8 +28,11 @@ Requirements: Go 1.27, Node.js 22, [wails3](https://v3.wails.io) v3.1.0 (`go ins
 | App icons (after editing `build/icon/*.svg`) | `scripts/build-icons.sh` |
 | Unit tests | `go test ./...` and `cd frontend && npm run typecheck` |
 | Integration tests (kind + podman) | `test/integration/run.sh [kind-cluster]` |
+| Website | `cd site && npm ci`, then `npm run dev` to preview or `npm run build` → `site/public` |
 
 `wails3 dev` and a plain `go build` use your real data directory; set `THESEUS_DATA_DIR` to try things out elsewhere.
+
+The [website](https://fqix.github.io/theseus/) in `site/` is built with [Hugo](https://gohugo.io), the [Docsy](https://www.docsy.dev) theme and [Pagefind](https://pagefind.app), and needs Hugo and [Dart Sass](https://sass-lang.com/install/) in the versions of `.github/workflows/pages.yml`, or newer. Pages are Markdown in `site/content/en` and `site/content/zh-CN`; change both. The search needs `npm run build`: the preview has no index. The site is published when the change reaches `main`.
 
 ## Releasing
 

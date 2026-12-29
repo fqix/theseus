@@ -15,7 +15,7 @@ Named after the ship of Theseus: its planks are replaced one by one, and it stay
 
 English | [简体中文](README.zh-CN.md) | [Website](https://fqix.github.io/theseus/)
 
-<img src="site/img/overview.png" width="900" alt="Theseus cluster overview: nodes, CPU and memory against capacity, GPUs, and workloads by status">
+<img src="site/static/img/overview.png" width="900" alt="Theseus cluster overview: nodes, CPU and memory against capacity, GPUs, and workloads by status">
 
 </div>
 
@@ -49,15 +49,15 @@ English | [简体中文](README.zh-CN.md) | [Website](https://fqix.github.io/the
 
 | What is wrong in a cluster | Argo CD applications, with a plugin |
 |---|---|
-| ![Health check of a namespace: checks with their number of problems, then the pods, Deployment, claim and certificate that have one](site/img/health.png) | ![Argo CD plugin page: counts of applications out of sync, unhealthy or failed, and a table with the sync, health and destination of each](site/img/argocd.png) |
+| ![Health check of a namespace: checks with their number of problems, then the pods, Deployment, claim and certificate that have one](site/static/img/health.png) | ![Argo CD plugin page: counts of applications out of sync, unhealthy or failed, and a table with the sync, health and destination of each](site/static/img/argocd.png) |
 | **Pods and their details** | **Logs of a whole workload** |
-| ![Pod list with a details drawer showing status, usage, node and conditions](site/img/pods-drawer.png) | ![Logs of a Deployment: the lines of its three pods in one view, each marked with its pod](site/img/logs.png) |
+| ![Pod list with a details drawer showing status, usage, node and conditions](site/static/img/pods-drawer.png) | ![Logs of a Deployment: the lines of its three pods in one view, each marked with its pod](site/static/img/logs.png) |
 | **GPUs, and who holds them** | **Debugging a running pod** |
-| ![GPU page: requested and free GPUs, a pod waiting with the scheduler's reason, GPUs on each node, and the pods that hold them](site/img/gpu.png) | ![A debug container's terminal under the pod list, showing the processes of the pod's own container](site/img/debug.png) |
+| ![GPU page: requested and free GPUs, a pod waiting with the scheduler's reason, GPUs on each node, and the pods that hold them](site/static/img/gpu.png) | ![A debug container's terminal under the pod list, showing the processes of the pod's own container](site/static/img/debug.png) |
 | **Helm releases** | **What AI agents may access** |
-| ![Helm release details: status, chart, sources and the resources it installed](site/img/helm.png) | ![MCP access settings: read-only mode, and a switch for each connection](site/img/mcp.png) |
+| ![Helm release details: status, chart, sources and the resources it installed](site/static/img/helm.png) | ![MCP access settings: read-only mode, and a switch for each connection](site/static/img/mcp.png) |
 
-How it compares with Lens and Freelens: see the [website](https://fqix.github.io/theseus/#compare).
+How it compares with Lens and Freelens: see the [website](https://fqix.github.io/theseus/docs/compare/).
 
 ## Install
 

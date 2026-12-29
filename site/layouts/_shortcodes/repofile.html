@@ -1,0 +1,6 @@
+{{- /* A Markdown file mounted under assets/repo, without its title. */ -}}
+{{- with resources.Get (printf "repo/%s" (.Get 0)) -}}
+{{ replaceRE `^# .*\n` "" .Content | safeHTML }}
+{{- else -}}
+{{ errorf "repofile: %s is not mounted in hugo.toml" (.Get 0) }}
+{{- end -}}

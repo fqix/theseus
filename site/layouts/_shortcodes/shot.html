@@ -1,0 +1,6 @@
+{{- /* A screenshot from static/img: shot src alt; the caption is the content. */ -}}
+{{- $w := 1800 }}{{ $h := 1130 }}{{ if eq (.Get "src") "mcp" }}{{ $w = 1350 }}{{ $h = 960 }}{{ end -}}
+<figure class="shot">
+  <img src="{{ printf "img/%s.png" (.Get "src") | relURL }}" width="{{ $w }}" height="{{ $h }}" alt="{{ .Get "alt" }}"{{ if ne (.Get "src") "overview" }} loading="lazy"{{ end }}>
+  <figcaption>{{ .Inner | markdownify }}</figcaption>
+</figure>
