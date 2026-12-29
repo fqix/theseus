@@ -43,6 +43,7 @@ export function AppToolbar(props: {
   environments: Environment[];
   onActivateTab: (id: string) => void;
   onCloseTabs: (ids: string[], anchor?: string) => void;
+  onPinTab: (id: string) => void;
   onOpenPalette: () => void;
   panelOpen: boolean;
   panelView: PanelView;
@@ -122,6 +123,7 @@ export function AppToolbar(props: {
         environments={props.environments}
         onActivate={props.onActivateTab}
         onClose={props.onCloseTabs}
+        onPin={props.onPinTab}
       />
 
       <div className="flex shrink-0 items-center gap-1">

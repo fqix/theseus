@@ -45,8 +45,8 @@ export interface Retry {
   at: number; // Date.now() of it
 }
 
-/** A tab in the main area (DBX-style editor tabs). */
-export type Tab =
+/** A tab in the main area. At most one is not pinned: the preview tab, which the next page opened takes over. */
+export type Tab = { pinned?: boolean } & (
   | { id: string; kind: "connection"; connId: string }
   | { id: string; kind: "list"; connId: string; resource: string; title: string; namespaced: boolean }
   | { id: string; kind: "overview"; connId: string }
@@ -54,4 +54,5 @@ export type Tab =
   | { id: string; kind: "health"; connId: string }
   | { id: string; kind: "environment"; connId: ""; env: string } // of an environment, not of one connection
   | { id: string; kind: "plugin"; connId: string; plugin: string; page: string; title: string }
-  | { id: string; kind: "helm"; connId: string; view: "releases" | "charts" };
+  | { id: string; kind: "helm"; connId: string; view: "releases" | "charts" }
+);

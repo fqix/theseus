@@ -25,10 +25,17 @@ export function loadWorkspace(): Workspace {
       return true;
     });
     const active = typeof w.active === "string" && tabs.some((t) => t.id === w.active) ? w.active : (tabs[tabs.length - 1]?.id ?? null);
-    return { tabs, active };
+    // versions without a preview tab saved every page opened as a tab of its own: only the active one stays
+    const preview = tabs.find((t) => t.id === active && !t.pinned) ?? tabs.find((t) => !t.pinned);
+    return { tabs: tabs.filter((t) => t.pinned || t === preview), active };
   } catch {
     return { tabs: [], active: null };
   }
+}
+
+/** The tabs with one more open: unless it is there already, it takes the place of the preview tab. */
+export function placeTab(tabs: Tab[], tab: Tab): Tab[] {
+  return tabs.some((t) => t.id === tab.id) ? tabs : [...tabs.filter((t) => t.pinned), tab];
 }
 
 export function saveWorkspace(w: Workspace) {

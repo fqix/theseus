@@ -113,6 +113,8 @@ export const shell: Messages["shell"] = {
     health: "健康检查 · {name}",
     helm: "Helm · {conn}",
     helmCharts: "Helm Charts · {conn}",
+    pin: "保持打开",
+    pinned: "保持打开",
     closeTab: "关闭标签页",
     closeOthers: "关闭其他标签页",
     closeRight: "关闭右侧标签页",

@@ -145,6 +145,7 @@ export function AppSidebar(props: {
   onOpenPluginPage: (c: ConnectionView, p: PluginPage) => void;
   onOpenHelm: (c: ConnectionView, view: "releases" | "charts") => void;
   onOpenTerminal: (c: ConnectionView) => void;
+  onPinTab: (id: string) => void;
 }) {
   const t = useT();
   const [width, setWidth] = useState(() => Number(localStorage.getItem(WIDTH_KEY)) || 252);
@@ -321,6 +322,7 @@ export function AppSidebar(props: {
             pluginPages={props.pluginPages}
             onOpenPluginPage={(p) => props.onOpenPluginPage(c, p)}
             onOpenHelm={(view) => props.onOpenHelm(c, view)}
+            onPinTab={props.onPinTab}
           />
         )}
         {denied > 0 && (
@@ -872,8 +874,10 @@ function ConnectionMenu(props: {
   pluginPages: PluginPage[];
   onOpenPluginPage: (p: PluginPage) => void;
   onOpenHelm: (view: "releases" | "charts") => void;
+  onPinTab: (id: string) => void;
 }) {
   const t = useT();
+  const pin = () => props.activeTab && props.onPinTab(props.activeTab.id); // on a double click, whose first click opened the page
   const label = (l: string) => (MENU_LABELS[l] ? t(MENU_LABELS[l]) : l);
   const byKey = new Map(props.items.map((rt) => [typeKey(rt), rt]));
   // custom resources the fixed entries do not use, by API group
@@ -945,6 +949,7 @@ function ConnectionMenu(props: {
           : "text-muted-foreground hover:bg-sidebar-accent/65 hover:text-foreground",
       )}
       onClick={run}
+      onDoubleClick={pin}
       title={title}
     >
       <span className="truncate">{text}</span>
@@ -996,6 +1001,7 @@ function ConnectionMenu(props: {
                     : "text-sidebar-foreground/85 hover:bg-sidebar-accent/65 hover:text-foreground",
                 )}
                 onClick={run}
+                onDoubleClick={pin}
                 title={titleOf(m)}
               >
                 <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
@@ -1045,6 +1051,7 @@ function ConnectionMenu(props: {
             type="button"
             className={cn(rowBase, active ? "bg-primary/12 font-medium text-primary" : "text-sidebar-foreground/85 hover:bg-sidebar-accent/65 hover:text-foreground")}
             onClick={() => props.onOpenPluginPage(p)}
+            onDoubleClick={pin}
             title={t("shell.pluginPage.from", { name: p.plugin })}
           >
             <PuzzleIcon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
