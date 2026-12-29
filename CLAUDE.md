@@ -15,6 +15,7 @@ Theseus is a Kubernetes desktop app (Wails v3 + React/TS) with a companion MCP s
 | Single Go test | `go test ./internal/policy -run TestName -v` |
 | Frontend type check | `cd frontend && npm run typecheck` |
 | Integration tests | `test/integration/run.sh [kind-cluster]` (default cluster `k8s`, i.e. context `kind-k8s`; needs podman + kind) |
+| Website (Hugo + Docsy, `site/`) | `cd site && npm ci && npm run build` → `site/public`; `npm run dev` previews it without the search |
 | macOS packages (.app + .dmg, arm64/amd64) | `scripts/package-macos.sh [version] [arch...]` → `dist/package/` |
 | Windows packages (NSIS installer + zip, amd64/arm64) | `scripts/package-windows.sh [version] [arch...]` → `dist/package/` (cross-compiled; NSIS runs in podman off Linux) |
 | Linux packages (deb, rpm, tar.gz) | `scripts/package-linux.sh [version] [arch...]` → `dist/package/` (cgo: native on Linux, else a podman Ubuntu 24.04 container) |
@@ -61,5 +62,5 @@ Production and `ssh-kubectl` connections are read-only on every path (`Connectio
 ## Conventions
 
 - UI text goes through `t()` / `useT()` from `frontend/src/i18n` (English in `en/<area>.ts`, Simplified Chinese in `zh-CN/<area>.ts`; a missing key fails `npm run typecheck`). Keep status words that feed `statusTone`, kind names, API field names and cluster data untranslated. Text the Go side returns stays English.
-- Code comments, error messages, log/progress strings, MCP tool descriptions and test messages are in English (scripts too). `docs/design.md` stays in Chinese; `README.zh-CN.md` mirrors `README.md`, so update both.
+- Code comments, error messages, log/progress strings, MCP tool descriptions and test messages are in English (scripts too). `docs/design.md` stays in Chinese; `README.zh-CN.md` mirrors `README.md`, so update both; the website's docs (`site/content/en` and `zh-CN`) repeat parts of them, so update those too.
 - Release: pushing a `v*` tag runs `.github/workflows/release.yml` (GoReleaser for `theseus-mcp`, then GUI builds, and the signed update manifest and plugin list via `scripts/update-manifest`). Raise `version` in the manifest of a plugin in `plugins/` when it changes, or users are offered no update. The update public key is `internal/update/update_key.pub`; the private key is never committed.

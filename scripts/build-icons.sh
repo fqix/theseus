@@ -55,7 +55,7 @@ sips -z 512 512 "$TMP/appicon-full.png" --out cmd/theseus/appicon.png >/dev/null
 sips -z 512 512 "$TMP/appicon.png" --out cmd/theseus/appicon-macos.png >/dev/null
 sips -z 64 64 "$TMP/appicon-full.png" --out cmd/theseus/trayicon.png >/dev/null
 sips -z 44 44 "$TMP/trayicon.png" --out cmd/theseus/trayicon-macos.png >/dev/null # 22 pt @2x
-cp build/icon/appicon-full.svg site/icon.svg
-ok 4 "cmd/theseus/{appicon,trayicon}.png, {appicon,trayicon}-macos.png and site/icon.svg"
+cp build/icon/appicon-full.svg site/assets/icons/logo.svg
+ok 4 "cmd/theseus/{appicon,trayicon}.png, {appicon,trayicon}-macos.png and site/assets/icons/logo.svg"
 
 echo "total $(( $(date +%s) - T0 ))s"

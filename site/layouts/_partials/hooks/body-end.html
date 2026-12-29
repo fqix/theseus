@@ -1,0 +1,49 @@
+<dialog id="search" class="site-search-dialog" aria-label="{{ T "ui_search" }}"><div></div></dialog>
+<script>
+(function () {
+  var dialog = document.getElementById("search"), ui;
+  var base = {{ "pagefind/" | relURL }};
+
+  function load() {
+    if (ui) return ui;
+    ui = new Promise(function (resolve, reject) {
+      var css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = base + "pagefind-ui.css";
+      document.head.prepend(css);
+      var js = document.createElement("script");
+      js.src = base + "pagefind-ui.js";
+      js.onload = resolve;
+      js.onerror = reject;
+      document.head.append(js);
+    }).then(function () {
+      new PagefindUI({ element: dialog.firstElementChild, bundlePath: base, showImages: false, resetStyles: false });
+    }, function () {
+      // hugo server has no index; npm run build makes it.
+      dialog.firstElementChild.textContent = "The search index is missing.";
+    });
+    return ui;
+  }
+
+  function open() {
+    if (!dialog.open) dialog.showModal();
+    load().then(function () {
+      var input = dialog.querySelector("input");
+      if (input) input.focus();
+    });
+  }
+
+  document.querySelectorAll("[data-search-open]").forEach(function (b) { b.addEventListener("click", open); });
+  document.addEventListener("keydown", function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open(); }
+  });
+  dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
+
+  // Remember a language chosen in the menu; the home page opens in it.
+  document.querySelectorAll(".td-lang-menu a.dropdown-item").forEach(function (a) {
+    a.addEventListener("click", function () {
+      try { localStorage.setItem("theseus-lang", {{ cond (eq .Language.Name "en") "zh" "en" }}); } catch (e) {}
+    });
+  });
+})();
+</script>

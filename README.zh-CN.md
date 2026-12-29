@@ -13,9 +13,9 @@
 [![Go version](https://img.shields.io/github/go-mod/go-version/fqix/theseus)](go.mod)
 ![平台](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)
 
-[English](README.md) | 简体中文 | [网站](https://fqix.github.io/theseus/?lang=zh)
+[English](README.md) | 简体中文 | [网站](https://fqix.github.io/theseus/zh-cn/)
 
-<img src="site/img/overview.png" width="900" alt="Theseus 集群概览：节点、CPU 和内存与容量的对比、GPU，以及按状态统计的工作负载">
+<img src="site/static/img/overview.png" width="900" alt="Theseus 集群概览：节点、CPU 和内存与容量的对比、GPU，以及按状态统计的工作负载">
 
 </div>
 
@@ -49,15 +49,15 @@
 
 | 集群里哪里有问题 | 用插件查看 Argo CD 应用 |
 |---|---|
-| ![一个 namespace 的健康检查：各项检查的问题数，下面是有问题的 Pod、Deployment、PVC 和证书](site/img/health.png) | ![Argo CD 插件页面：未同步、不健康和同步失败的应用数，以及每个应用的同步状态、健康状态和目标位置](site/img/argocd.png) |
+| ![一个 namespace 的健康检查：各项检查的问题数，下面是有问题的 Pod、Deployment、PVC 和证书](site/static/img/health.png) | ![Argo CD 插件页面：未同步、不健康和同步失败的应用数，以及每个应用的同步状态、健康状态和目标位置](site/static/img/argocd.png) |
 | **Pod 列表与详情** | **整个工作负载的日志** |
-| ![Pod 列表和详情抽屉，显示状态、用量、节点和 conditions](site/img/pods-drawer.png) | ![Deployment 的日志：三个 Pod 的日志在同一个视图里，每行标出来自哪个 Pod](site/img/logs.png) |
+| ![Pod 列表和详情抽屉，显示状态、用量、节点和 conditions](site/static/img/pods-drawer.png) | ![Deployment 的日志：三个 Pod 的日志在同一个视图里，每行标出来自哪个 Pod](site/static/img/logs.png) |
 | **GPU 以及谁在占用** | **调试运行中的 Pod** |
-| ![GPU 页面：已申请和空闲的 GPU、等待中的 Pod 及调度器给出的原因、各节点的 GPU，以及占用它们的 Pod](site/img/gpu.png) | ![Pod 列表下方的调试容器终端，显示 Pod 原有容器的进程](site/img/debug.png) |
+| ![GPU 页面：已申请和空闲的 GPU、等待中的 Pod 及调度器给出的原因、各节点的 GPU，以及占用它们的 Pod](site/static/img/gpu.png) | ![Pod 列表下方的调试容器终端，显示 Pod 原有容器的进程](site/static/img/debug.png) |
 | **Helm release** | **AI agent 的访问权限** |
-| ![Helm release 详情：状态、chart、来源和它安装的资源](site/img/helm.png) | ![MCP 访问设置：只读模式，以及每个连接的开关](site/img/mcp.png) |
+| ![Helm release 详情：状态、chart、来源和它安装的资源](site/static/img/helm.png) | ![MCP 访问设置：只读模式，以及每个连接的开关](site/static/img/mcp.png) |
 
-与 Lens、Freelens 的对比见[网站](https://fqix.github.io/theseus/?lang=zh#compare)。
+与 Lens、Freelens 的对比见[网站](https://fqix.github.io/theseus/zh-cn/docs/compare/)。
 
 ## 安装
 

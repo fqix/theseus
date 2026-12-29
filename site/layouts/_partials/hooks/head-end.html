@@ -1,0 +1,24 @@
+<link rel="canonical" href="{{ .Permalink }}">
+{{ range .AllTranslations -}}
+<link rel="alternate" hreflang="{{ .Language.Name }}" href="{{ .Permalink }}">
+{{ end -}}
+{{ if and .IsHome (eq .Language.Name "en") -}}
+{{/* Addresses of the site before it had pages: ?lang=zh, #compare and
+     #architecture. Without either, the home page opens in the reader's
+     language, unless they chose one in the menu. */ -}}
+{{ $zh := index .Translations 0 -}}
+<script>
+(function () {
+  var home = {{ .RelPermalink }}, zh = {{ $zh.RelPermalink }};
+  var lang = new URLSearchParams(location.search).get("lang");
+  if (!lang) {
+    try { lang = localStorage.getItem("theseus-lang"); } catch (e) {}
+  }
+  if (!lang && /^zh\b/i.test(navigator.language || "")) lang = "zh";
+  var base = lang === "zh" ? zh : home;
+  var page = { "#compare": "docs/compare/", "#architecture": "docs/architecture/" }[location.hash];
+  if (page) location.replace(base + page);
+  else if (base !== home) location.replace(base + location.hash);
+})();
+</script>
+{{ end -}}
