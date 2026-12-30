@@ -141,7 +141,7 @@ function Devices({ status }: { status: K8sObject[] }) {
             <Mono className="break-all">
               {r.name} {d.resourceID}
             </Mono>{" "}
-            <span className={cn("text-xs font-medium", d.health === "Unhealthy" ? TONE_TEXT.error : d.health === "Healthy" ? TONE_TEXT.success : TONE_TEXT.muted)}>{d.health}</span>
+            <span className={cn("text-xs font-medium", d.health === "Unhealthy" ? TONE_TEXT.error : d.health !== "Healthy" && TONE_TEXT.muted)}>{d.health}</span>
             {d.message && <span className="block text-xs wrap-anywhere text-muted-foreground">{d.message}</span>}
           </div>
         )),
@@ -168,7 +168,7 @@ function ContainerState({ status }: { status: K8sObject }) {
   }
   const tone = st.running ? (status.ready === false ? "warning" : "success") : st.terminated?.exitCode === 0 ? "muted" : statusTone(text) === "muted" ? "warning" : statusTone(text);
   return (
-    <span className={cn("text-xs font-medium", TONE_TEXT[tone])} title={title}>
+    <span className={cn("text-xs font-medium", tone !== "success" && TONE_TEXT[tone])} title={title}>
       {text}
     </span>
   );

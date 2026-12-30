@@ -5,14 +5,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
 import { BrowseService, errorMessage, type ConnectionView, type GPUDevice, type GPUNodeResource, type GPUPod, type GPUPodUsage, type GPUUsage, type GPUView, type TaintedDevice } from "@/api";
-import { Notice } from "@/components/common";
+import { Notice, ReadOnlyTag } from "@/components/common";
+import { PageSection, TableSection } from "@/components/common/PageSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { useT } from "@/i18n";
 import { ObjectDrawer } from "@/pages/object/ObjectDrawer";
 import { Status, TaintEffect } from "@/pages/object/details/parts";
-import { Card, TableCard } from "@/pages/overview/OverviewPage";
 import { cn } from "@/utils";
 import { formatBytes, type ObjectTarget } from "@/utils/k8s";
 import { DRABadge, GPUTotals, SharedBadge } from "./GPUTotals";
@@ -73,10 +73,11 @@ export function GPUPage({ conn }: { conn: ConnectionView }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 px-5 py-2">
         <span className="text-[13.5px] font-semibold tracking-tight">{t("gpu.title")}</span>
+        <ReadOnlyTag conn={conn} />
         <div className="flex-1" />
-        <span className="rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground">{t("overview.refreshes")}</span>
+        <span className="text-xs text-muted-foreground">{t("overview.refreshes")}</span>
         <Tip label={t("common.reload")}>
           <Button variant="ghost" size="icon-sm" aria-label={t("common.reload")} onClick={() => void load()}>
             {loading ? <LoaderCircleIcon className="animate-spin text-primary" /> : <RefreshCwIcon />}
@@ -84,7 +85,7 @@ export function GPUPage({ conn }: { conn: ConnectionView }) {
         </Tip>
       </div>
       <div className="relative flex min-h-0 flex-1">
-        <div className="h-full min-w-0 flex-1 overflow-y-auto p-4">
+        <div className="h-full min-w-0 flex-1 overflow-y-auto px-5 py-4">
           {error && <Notice kind="error" className="mb-3">{error}</Notice>}
           {!view && !error && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -92,7 +93,7 @@ export function GPUPage({ conn }: { conn: ConnectionView }) {
             </div>
           )}
           {view && (
-            <div className="@container flex flex-col gap-4">
+            <div className="@container flex flex-col gap-7">
               {(view.errors ?? []).map((e) => (
                 <Notice key={e} kind="warning">
                   {t("overview.couldNotLoad", { what: e })}
@@ -103,13 +104,13 @@ export function GPUPage({ conn }: { conn: ConnectionView }) {
                 <Notice kind="info">{t("gpu.none")}</Notice>
               ) : (
                 <>
-                  <Card title={t("gpu.title")}>
+                  <PageSection title={t("gpu.title")}>
                     <GPUTotals totals={totals} />
                     <p className="mt-3 text-xs text-muted-foreground">{t("gpu.note")}</p>
-                  </Card>
+                  </PageSection>
                   {usage && !usage.available && <Notice kind="info">{t("gpu.usage.unavailable", { error: usage.error ?? "" })}</Notice>}
                   {devices.length > 0 && (
-                    <TableCard
+                    <TableSection
                       title={t("gpu.usage.title")}
                       note={t("gpu.usage.note", { source: usage?.source ?? "" })}
                       head={["Node", t("gpu.usage.columns.gpu"), t("gpu.columns.model"), t("gpu.usage.columns.util"), t("gpu.usage.columns.memory"), t("gpu.usage.columns.temperature"), t("gpu.usage.columns.power")]}
@@ -128,7 +129,7 @@ export function GPUPage({ conn }: { conn: ConnectionView }) {
                     />
                   )}
                   {waiting.length > 0 && (
-                    <TableCard
+                    <TableSection
                       title={t("gpu.waiting", { count: waiting.length })}
                       head={["Pod", t("common.namespace"), t("gpu.columns.requests"), t("common.reason"), "Age"]}
                       rows={waiting.map((p) => [
@@ -143,7 +144,7 @@ export function GPUPage({ conn }: { conn: ConnectionView }) {
                     />
                   )}
                   {nodes.length > 0 && (
-                    <TableCard
+                    <TableSection
                       title={t("gpu.nodes")}
                       head={["Node", t("gpu.columns.model"), t("gpu.columns.resource"), t("gpu.columns.requested"), t("gpu.columns.allocatable"), t("gpu.columns.free")]}
                       rows={nodes.flatMap((n) =>
@@ -172,13 +173,13 @@ export function GPUPage({ conn }: { conn: ConnectionView }) {
                           </span>,
                           r.requested,
                           r.allocatable,
-                          <span className={n.ready && !n.unschedulable && free(r) > 0 ? "text-success" : "text-muted-foreground"}>{free(r)}</span>,
+                          <span className={n.ready && !n.unschedulable && free(r) > 0 ? "font-medium" : "text-muted-foreground"}>{free(r)}</span>,
                         ]),
                       )}
                     />
                   )}
                   {tainted.length > 0 && (
-                    <TableCard
+                    <TableSection
                       title={t("gpu.tainted.title", { count: view.tainted_total })}
                       note={t("gpu.tainted.note") + (view.tainted_total > tainted.length ? " " + t("health.more", { shown: tainted.length, count: view.tainted_total }) : "")}
                       head={[t("gpu.tainted.device"), "Node", t("gpu.columns.resource"), t("gpu.tainted.taints"), t("common.status"), "Pod"]}
@@ -201,7 +202,7 @@ export function GPUPage({ conn }: { conn: ConnectionView }) {
                   {pods.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t("gpu.noPods")}</p>
                   ) : (
-                    <TableCard
+                    <TableSection
                       title={t("gpu.pods", { count: pods.length })}
                       head={[
                         "Pod",

@@ -49,17 +49,15 @@ function Welcome() {
   const { ask, ready } = useContext(ChatActions)!;
   return (
     <div className="m-auto flex max-w-md flex-col items-center gap-3 py-8 text-center">
-      <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/12 text-primary shadow-2xs ring-1 ring-primary/25">
-        <BotMessageSquareIcon className="size-6" />
-      </span>
-      <div className="text-[15px] font-semibold tracking-tight">{t("chat.welcome")}</div>
+      <BotMessageSquareIcon className="size-7 text-primary" strokeWidth={1.5} />
+      <div className="font-display text-lg font-semibold">{t("chat.welcome")}</div>
       <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">{t("chat.intro")}</p>
       <div className="flex flex-wrap justify-center gap-1.5 pt-1.5">
         {SUGGESTIONS.map((p) => (
           <button
             key={p}
             disabled={!ready}
-            className="rounded-lg border border-border/85 bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground/85 shadow-2xs transition-all hover:border-primary/35 hover:bg-primary/8 hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+            className="rounded-lg border border-border/85 bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground/85 transition-all hover:border-primary/35 hover:bg-primary/8 hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
             onClick={() => ask(t(`chat.prompts.${p}.text`))}
           >
             {t(`chat.prompts.${p}.title`)}
@@ -130,7 +128,7 @@ function UserMessage() {
           )}
         </div>
       )}
-      {text && <div className="selectable max-w-full rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-primary-foreground shadow-2xs">{withReferences(text)}</div>}
+      {text && <div className="selectable max-w-full rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-primary-foreground">{withReferences(text)}</div>}
       <Bar>
         <CopyAction text={text} />
         <Action label={t("chat.edit")} disabled={running} onClick={() => setDraft(text)}>
@@ -216,7 +214,7 @@ function Part({ part, running, last }: { part: ChatPart; running: boolean; last:
     );
   if (!part.text?.trim()) return null;
   return (
-    <div className="selectable rounded-xl border border-border/70 bg-card/85 px-3.5 py-2.5 shadow-2xs">
+    <div className="selectable rounded-xl border border-border/70 bg-card/85 px-3.5 py-2.5">
       <Markdown text={part.text} />
     </div>
   );
@@ -304,7 +302,7 @@ function ToolCall({ part, running }: { part: ChatPart; running: boolean }) {
   const asking = part.preview !== undefined && !part.decision && !part.done && running;
   const decision: MessageKey | "" = part.decision === "approved" ? "chat.confirm.approved" : part.decision ? "chat.confirm.declined" : "";
   return (
-    <div className={cn("overflow-hidden rounded-lg border border-border/80 bg-card/60 text-xs shadow-2xs", asking && "border-warning/60")}>
+    <div className={cn("overflow-hidden rounded-lg border border-border/80 bg-card/60 text-xs", asking && "border-warning/60")}>
       <button className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left hover:bg-accent/50" aria-expanded={open} onClick={() => setOpen(!open)}>
         <ChevronRightIcon className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />
         {asking ? (

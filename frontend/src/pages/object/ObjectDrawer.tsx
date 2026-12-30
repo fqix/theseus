@@ -98,7 +98,7 @@ function closesDrawer(target: EventTarget | null): boolean {
  */
 export function DrawerShell(props: { onClose: () => void; overlay?: boolean; children: ReactNode }) {
   const { onClose } = props;
-  const [width, setWidth] = useState(() => Number(localStorage.getItem(WIDTH_KEY)) || 560);
+  const [dragged, setWidth] = useState(() => Number(localStorage.getItem(WIDTH_KEY)) || 0);
   const aside = useRef<HTMLElement>(null);
   // the parent's width: below room for both, the drawer covers the content
   const [room, setRoom] = useState(Infinity);
@@ -109,6 +109,8 @@ export function DrawerShell(props: { onClose: () => void; overlay?: boolean; chi
     ro.observe(parent);
     return () => ro.disconnect();
   }, []);
+  // until the user drags it: less in a narrow page, so that the list keeps its status column
+  const width = dragged || Math.min(560, Math.max(MIN_WIDTH, Math.round(room * 0.46)));
   const over = props.overlay || room < MIN_WIDTH + MIN_CONTENT;
   const shown = Math.max(Math.min(width, over ? room : room - MIN_CONTENT), Math.min(MIN_WIDTH, room));
 
@@ -274,7 +276,7 @@ function DrawerBody(props: {
   );
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-start gap-2 border-b border-border/75 bg-muted/20 px-3.5 py-2">
+      <div className="flex shrink-0 items-start gap-2 border-b border-border/75 px-3.5 py-2">
         {/* the actions wrap below the name when narrow; Close stays in the corner */}
         <div className="flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-2">
           {props.onBack && (
@@ -284,9 +286,9 @@ function DrawerBody(props: {
               </Button>
             </Tip>
           )}
-          <Badge variant="primary">{target.kind}</Badge>
+          <span className="text-[13px] text-muted-foreground">{target.kind}</span>
           <span className="flex min-w-0 items-center gap-1">
-            <span className="selectable min-w-0 truncate text-[13.5px] font-semibold tracking-tight" title={target.name}>
+            <span className="selectable min-w-0 truncate text-[14px] font-semibold" title={target.name}>
               {target.name}
             </span>
             <CopyButton value={target.name} />
@@ -644,9 +646,9 @@ function EventsView({ objRef }: { objRef: ObjectRef }) {
         {events && events.length === 0 && <p className="p-6 text-center text-muted-foreground">{t("object.events.none")}</p>}
         {events && events.length > 0 && (
           <table className="w-full text-[13px]">
-            <thead className="sticky top-0 bg-muted/45 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase backdrop-blur-md shadow-[0_1px_0_var(--border)]">
+            <thead className="sticky top-0 bg-muted text-left text-xs font-medium text-muted-foreground shadow-[0_1px_0_var(--border)]">
               <tr>
-                {[t("object.events.lastSeen"), t("common.type"), t("common.reason"), t("object.events.count"), t("object.events.from"), t("common.message")].map((h) => (
+                {[t("object.events.lastSeen"), t("common.type"), t("common.reason"), t("common.message"), t("object.events.count"), t("object.events.from")].map((h) => (
                   <th key={h} className="px-3 py-2 font-semibold whitespace-nowrap">
                     {h}
                   </th>
@@ -661,9 +663,9 @@ function EventsView({ objRef }: { objRef: ObjectRef }) {
                     {e.type === "Warning" ? <Badge variant="warning">{e.type}</Badge> : <Badge variant="secondary">{e.type}</Badge>}
                   </td>
                   <td className="px-3 py-2 font-medium whitespace-nowrap">{e.reason}</td>
+                  <td className="selectable min-w-[180px] px-3 py-2 text-xs leading-relaxed wrap-anywhere">{e.message}</td>
                   <td className="px-3 py-2 tabular-nums">{e.count}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{e.source}</td>
-                  <td className="selectable px-3 py-2 text-xs leading-relaxed">{e.message}</td>
                 </tr>
               ))}
             </tbody>
@@ -799,7 +801,7 @@ function LogsView({ conn, target }: { conn: ConnectionView; target: ObjectTarget
           />
           {t("object.logs.wrap")}
         </Label>
-        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-2.5 shadow-2xs transition-all focus-within:border-primary/60 focus-within:ring-[3px] focus-within:ring-primary/18">
+        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-2.5 transition-all focus-within:border-primary/60 focus-within:ring-[3px] focus-within:ring-primary/18">
           <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <input spellCheck={false} autoCorrect="off" autoCapitalize="off" className="w-32 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/80" placeholder={t("object.logs.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
           {shown && <span className="text-xs whitespace-nowrap text-muted-foreground">{t("object.logs.lines", { count: shown.length })}</span>}
@@ -813,7 +815,7 @@ function LogsView({ conn, target }: { conn: ConnectionView; target: ObjectTarget
           </Button>
         </Tip>
         {running && (
-          <span className="flex items-center gap-1.5 rounded-full border border-success/25 bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success">
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <LoaderCircleIcon className="size-3 animate-spin" /> {workload ? t("object.logs.followingCount", { count: workload.following }) : t("object.logs.following")}
           </span>
         )}

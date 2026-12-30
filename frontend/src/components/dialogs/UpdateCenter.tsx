@@ -95,7 +95,7 @@ export function UpdateCenter(props: { mcp?: MCPStatus; onMCPChanged: () => void;
           <div className="max-h-60 min-h-20 overflow-y-auto text-sm">
             <TabsContent value="theseus" className="flex flex-col gap-2">
               <Row name="theseus" from={status?.current} to={app?.version}>
-                {app ? <Badge variant="secondary">{t("settings.updates.updateAvailable")}</Badge> : status?.last_checked && !status.error && <Badge variant="success">{t("settings.updates.latest")}</Badge>}
+                {app ? <Badge variant="secondary">{t("settings.updates.updateAvailable")}</Badge> : status?.last_checked && !status.error && <Badge variant="secondary">{t("settings.updates.latest")}</Badge>}
               </Row>
               {app && <p className="text-xs text-muted-foreground">{t("settings.updates.installHint")}</p>}
               {status && !status.enabled && <p className="text-xs text-muted-foreground">{t("settings.updates.off", { reason: status.disabled })}</p>}
@@ -107,7 +107,7 @@ export function UpdateCenter(props: { mcp?: MCPStatus; onMCPChanged: () => void;
                 ) : mcp && !mcp.installed ? (
                   <Badge>{t("settings.about.notInstalled")}</Badge>
                 ) : (
-                  mcp?.version_matches && <Badge variant="success">{t("settings.updates.latest")}</Badge>
+                  mcp?.version_matches && <Badge variant="secondary">{t("settings.updates.latest")}</Badge>
                 )}
               </Row>
               <p className="text-xs text-muted-foreground">{t("settings.updates.mcpHint")}</p>

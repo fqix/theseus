@@ -5,7 +5,7 @@ export const health = {
   check: "Check",
   checkAll: "Check all",
   checking: "Checking…",
-  problems: { one: "{count} problem found. Open it, or diagnose it, to find out why.", other: "{count} problems found. Open them, or diagnose them, to find out why." },
+  problems: "Open an object, or use Diagnose, to find out why.",
   none: "Nothing wrong was found.",
   partial: "Nothing wrong was found, but not everything could be checked.",
   partialShort: "Nothing found, incomplete",

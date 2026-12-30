@@ -21,7 +21,7 @@ export const settings = {
     connections: "Connections",
     connectionsHint: "Only enabled connections are visible to MCP clients. New connections are never exposed automatically.",
     noConnections: "No connections yet.",
-    productionBadge: "production · read-only",
+    productionBadge: "production, read-only",
   },
   tools: {
     title: "Tools",

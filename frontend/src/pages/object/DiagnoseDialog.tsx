@@ -63,7 +63,7 @@ export function DiagnoseDialog(props: { conn: ConnectionView; objRef: ObjectRef;
               {d.healthy && <Notice kind="success">{t("object.diagnose.healthy")}</Notice>}
               {(d.findings ?? []).length > 0 && (
                 <section>
-                  <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("object.diagnose.workload", { kind: d.kind })}</h3>
+                  <h3 className="mb-2 text-sm font-semibold">{t("object.diagnose.workload", { kind: d.kind })}</h3>
                   <Findings findings={d.findings ?? []} />
                 </section>
               )}
@@ -73,7 +73,7 @@ export function DiagnoseDialog(props: { conn: ConnectionView; objRef: ObjectRef;
                     <span className="font-semibold">Pod {p.name}</span>
                     <span className="text-xs text-muted-foreground">
                       {p.status}
-                      {p.node && ` · ${p.node}`}
+                      {p.node && <span className="ml-3">{p.node}</span>}
                     </span>
                   </h3>
                   <Findings findings={p.findings ?? []} />

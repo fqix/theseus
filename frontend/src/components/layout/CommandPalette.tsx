@@ -71,7 +71,7 @@ export function CommandPalette(props: { open: boolean; onClose: () => void; comm
     <Dialog open={props.open} onOpenChange={(o) => !o && props.onClose()}>
       <DialogContent
         showClose={false}
-        className="top-[16%] translate-y-0 gap-0 overflow-hidden rounded-xl border-border/85 bg-popover/98 p-0 shadow-2xl shadow-black/25 backdrop-blur-2xl sm:max-w-xl dark:shadow-black/60"
+        className="top-[16%] translate-y-0 gap-0 overflow-hidden rounded-xl border-border/85 bg-popover p-0 shadow-2xl shadow-black/25 sm:max-w-xl dark:shadow-black/60"
       >
         <DialogTitle className="sr-only">{t("shell.palette.title")}</DialogTitle>
         <div className="flex items-center gap-2.5 border-b border-border/75 px-4">
@@ -117,7 +117,7 @@ export function CommandPalette(props: { open: boolean; onClose: () => void; comm
                 className={cn(
                   "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors [&_svg]:size-4 [&_svg]:shrink-0",
                   isCurrent
-                    ? "bg-primary/12 text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--primary)_22%,transparent)] [&_svg]:text-primary"
+                    ? "bg-primary/12 text-foreground [&_svg]:text-primary"
                     : "text-foreground/90 [&_svg]:text-muted-foreground",
                 )}
                 onMouseMove={() => setActive(i)}
@@ -126,7 +126,7 @@ export function CommandPalette(props: { open: boolean; onClose: () => void; comm
                 {c.icon}
                 <span className="truncate font-medium">{c.label}</span>
                 {c.hint && <span className="truncate text-xs text-muted-foreground">{c.hint}</span>}
-                <span className="ml-auto shrink-0 rounded-md bg-muted/75 px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
                   {c.group}
                 </span>
               </button>

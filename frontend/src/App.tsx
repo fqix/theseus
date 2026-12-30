@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CpuIcon, BotIcon, FileInputIcon, FilePlusIcon, HeartPulseIcon, LanguagesIcon, LayoutDashboardIcon, BotMessageSquareIcon, MoonIcon, PackageIcon, PaletteIcon, PuzzleIcon, PlusIcon, ServerIcon, SettingsIcon, SquareTerminalIcon } from "lucide-react";
 import { BrowseService, ConnectionService, MCPService, PluginService, errorMessage, isUnreachable, onConnections, type ConnectionView, type Environment, type PluginCommand, type PluginPage as PluginPageInfo, type ResourceType } from "@/api";
-import { Browser, System } from "@wailsio/runtime";
+import { Browser } from "@wailsio/runtime";
 import { Notice } from "@/components/common";
 import { AskpassDialog } from "@/components/dialogs/AskpassDialog";
 import { ConfirmDeleteDialog } from "@/components/dialogs/ConfirmDeleteDialog";
@@ -46,7 +46,6 @@ import { envOf, findEnv } from "@/utils/environment";
 import { chooseNamespaces } from "@/utils/namespaces";
 import { loadWorkspace, placeTab, saveWorkspace } from "@/utils/workspace";
 
-const isMac = System.IsMac();
 
 const FOCUS_KEY = "theseus.sidebar.focus";
 const PANEL_OPEN_KEY = "theseus.panel.open";
@@ -716,9 +715,7 @@ export default function App() {
             <div
               className={cn(
                 "flex min-w-0 flex-1 flex-col overflow-hidden bg-background",
-                sidebarOpen
-                  ? "my-1.5 mr-1.5 rounded-xl border border-border/85 shadow-sm"
-                  : !isMac && "m-1.5 rounded-xl border border-border/85 shadow-sm",
+                sidebarOpen && "border-l border-border",
               )}
             >
               <AppToolbar
@@ -770,6 +767,7 @@ export default function App() {
                         <WelcomePage
                           connections={conns}
                           statuses={statuses}
+                          connected={connected}
                           mcp={mcp.data}
                           onOpen={(id) => openTab({ id: `conn:${id}`, kind: "connection", connId: id })}
                           onNewConnection={() => setDialog({ kind: "connection" })}

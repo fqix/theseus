@@ -28,14 +28,6 @@ export const TONE_TEXT: Record<Tone, string> = {
   muted: "text-muted-foreground",
 };
 
-export const TONE_VAR: Record<Tone, string> = {
-  success: "var(--success)",
-  warning: "var(--warning)",
-  error: "var(--destructive)",
-  info: "var(--info)",
-  muted: "var(--muted-foreground)",
-};
-
 /** Colors a "have/want" cell: green when complete, amber otherwise. */
 function ratioTone(cell: string): Tone | null {
   const m = /^(\d+)\/(\d+)$/.exec(cell.trim());

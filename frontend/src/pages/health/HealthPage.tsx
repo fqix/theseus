@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LoaderCircleIcon, RefreshCwIcon, StethoscopeIcon } from "lucide-react";
 import { BrowseService, errorMessage, type ConnectionView, type Health, type HealthCheck, type HealthProblem } from "@/api";
-import { Notice } from "@/components/common";
+import { Notice, ReadOnlyTag, StatusText } from "@/components/common";
+import { TableSection } from "@/components/common/PageSection";
 import { NamespacePicker } from "@/components/common/NamespacePicker";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
@@ -13,9 +14,8 @@ import { useT } from "@/i18n";
 import { DiagnoseDialog } from "@/pages/object/DiagnoseDialog";
 import { canDiagnose, ObjectDrawer } from "@/pages/object/ObjectDrawer";
 import { Status } from "@/pages/object/details/parts";
-import { TableCard } from "@/pages/overview/OverviewPage";
 import { cn } from "@/utils";
-import { statusTone, TONE_TEXT, type ObjectTarget, type Tone } from "@/utils/k8s";
+import { statusTone, type ObjectTarget, type Tone } from "@/utils/k8s";
 import { ALERTS, EVENTS, useCheckLabel, verdict } from "./checks";
 import { forgetMissingNamespaces, useNamespace } from "@/utils/namespaces";
 
@@ -91,7 +91,7 @@ export function HealthPage({ conn }: { conn: ConnectionView }) {
     const nsHead = namespace ? [] : [t("common.namespace")];
     return (
       <div key={c.kind} data-check={c.kind} className="scroll-mt-4">
-        <TableCard
+        <TableSection
           title={`${label(c.kind)} (${c.found})`}
           note={c.found > problems.length ? t("health.more", { shown: problems.length, count: c.found }) : undefined}
           head={events ? [t("health.kind"), t("common.name"), ...nsHead, t("common.reason"), t("health.count"), t("common.message")] : [t("common.name"), ...nsHead, t("common.reason"), t("health.detail")]}
@@ -109,8 +109,9 @@ export function HealthPage({ conn }: { conn: ConnectionView }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 px-5 py-2">
         <span className="text-[13.5px] font-semibold tracking-tight">{t("health.title")}</span>
+        <ReadOnlyTag conn={conn} />
         <NamespacePicker single all={namespaces} selected={namespace ? [namespace] : []} onChange={(ns) => setNamespace(ns[0] ?? "")} />
         <div className="flex-1" />
         <Button variant="outline" size="sm" disabled={loading} onClick={() => void load()}>
@@ -118,7 +119,7 @@ export function HealthPage({ conn }: { conn: ConnectionView }) {
         </Button>
       </div>
       <div className="relative flex min-h-0 flex-1">
-        <div ref={page} className="h-full min-w-0 flex-1 overflow-y-auto p-4">
+        <div ref={page} className="h-full min-w-0 flex-1 overflow-y-auto px-5 py-4">
           {error && <Notice kind="error" className="mb-3">{error}</Notice>}
           {!shown && !error && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -126,14 +127,14 @@ export function HealthPage({ conn }: { conn: ConnectionView }) {
             </div>
           )}
           {shown && (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-7">
               <Verdict health={shown} />
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2.5">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-x-9">
                 {checks.map((c) => (
-                  <Tile key={c.kind} title={label(c.kind)} found={c.found} hint={c.kind === EVENTS} total={c.total} totalLabel={c.kind === EVENTS ? t("health.eventsTotal", { count: c.total }) : undefined} note={c.note} onClick={() => show(c.kind)} />
+                  <Check key={c.kind} title={label(c.kind)} found={c.found} hint={c.kind === EVENTS} total={c.total} totalLabel={c.kind === EVENTS ? t("health.eventsTotal", { count: c.total }) : undefined} note={c.note} onClick={() => show(c.kind)} />
                 ))}
                 {alerts && (
-                  <Tile
+                  <Check
                     title={label(ALERTS)}
                     found={alerts.found}
                     total={alerts.rules}
@@ -146,7 +147,7 @@ export function HealthPage({ conn }: { conn: ConnectionView }) {
               {checks.filter((c) => c.found > 0 && c.kind !== EVENTS).map(table)}
               {firing.length > 0 && (
                 <div data-check={ALERTS} className="scroll-mt-4">
-                  <TableCard
+                  <TableSection
                     title={`${label(ALERTS)} (${firing.length})`}
                     head={[t("common.name"), t("health.severity"), t("common.namespace"), t("health.since"), t("health.detail")]}
                     rows={firing.map((a) => [
@@ -177,9 +178,14 @@ function Verdict({ health }: { health: Health }) {
   const t = useT();
   switch (verdict(health)) {
     case "problems":
-      return <Notice kind="warning">{t("health.problems", { count: health.problems })}</Notice>;
+      return (
+        <div>
+          <h1 className="ship-name font-display text-[21px] leading-7">{t("health.found", { count: health.problems })}</h1>
+          <p className="text-[13px] text-muted-foreground">{t("health.problems")}</p>
+        </div>
+      );
     case "ok":
-      return <Notice kind="success">{t("health.none")}</Notice>;
+      return <h1 className="ship-name font-display text-[21px] leading-7">{t("health.none")}</h1>;
     case "partial":
       return <Notice kind="info">{t("health.partial")}</Notice>;
     case "unchecked":
@@ -193,11 +199,11 @@ const REASON_TONE: Record<string, Tone> = { Expired: "error", Unreadable: "error
 /** Why an object is listed. All of them need a look, so none is shown muted. */
 function Reason({ value }: { value: string }) {
   if (statusTone(value) !== "muted") return <Status value={value} />;
-  return <span className={cn("font-medium", TONE_TEXT[REASON_TONE[value] ?? "warning"])}>{value}</span>;
+  return <StatusText tone={REASON_TONE[value] ?? "warning"}>{value}</StatusText>;
 }
 
 /** One check: how many were looked at, how many need a look, and why it is incomplete. With hint, what it finds is no problem by itself. */
-function Tile(props: { title: string; found: number; total: number; totalLabel?: string; hint?: boolean; note?: string; onClick: () => void }) {
+function Check(props: { title: string; found: number; total: number; totalLabel?: string; hint?: boolean; note?: string; onClick: () => void }) {
   const t = useT();
   const { found, note } = props;
   const unread = !!note && props.total === 0;
@@ -207,13 +213,19 @@ function Tile(props: { title: string; found: number; total: number; totalLabel?:
       disabled={found === 0}
       title={note}
       onClick={props.onClick}
-      className="flex min-w-0 flex-col items-start gap-0.5 rounded-lg border border-border/85 bg-card px-3 py-2 text-left shadow-2xs transition-colors enabled:hover:border-primary/40"
+      className="flex min-w-0 items-baseline gap-2 border-t border-border/70 px-1 py-1.5 text-left text-[13px] transition-colors enabled:hover:bg-muted"
     >
-      <span className="w-full truncate text-xs text-muted-foreground">{props.title}</span>
-      <span className={cn("text-[13px] font-semibold", unread ? "text-muted-foreground" : found === 0 ? "text-success" : props.hint ? "text-warning" : "text-destructive")}>
-        {unread ? t("health.notChecked") : found === 0 ? t("health.ok") : props.hint ? found : t("health.found", { count: found })}
+      <span className="truncate font-medium">{props.title}</span>
+      <span className="min-w-0 truncate text-xs text-muted-foreground">{note || (props.totalLabel ?? t("health.checked", { count: props.total }))}</span>
+      <span className="ml-auto shrink-0 tabular-nums">
+        {unread ? (
+          <span className="text-muted-foreground">{t("health.notChecked")}</span>
+        ) : found === 0 ? (
+          t("health.ok")
+        ) : (
+          <StatusText tone={props.hint ? "warning" : "error"}>{props.hint ? found : t("health.found", { count: found })}</StatusText>
+        )}
       </span>
-      <span className="w-full truncate text-[11px] text-muted-foreground">{note || (props.totalLabel ?? t("health.checked", { count: props.total }))}</span>
     </button>
   );
 }

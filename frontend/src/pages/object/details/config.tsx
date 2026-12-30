@@ -305,7 +305,7 @@ export function PDBDetails({ obj }: DetailProps) {
             [t("details.pdb.minAvailable"), spec.minAvailable],
             [t("details.pdb.maxUnavailable"), spec.maxUnavailable],
             [t("details.shared.pods"), t("details.pdb.podsText", { healthy: st.currentHealthy ?? 0, expected: st.expectedPods ?? 0, needed: st.desiredHealthy ?? 0 })],
-            [t("details.pdb.disruptionsAllowed"), <span className={(st.disruptionsAllowed ?? 0) > 0 ? "text-success" : "text-warning"}>{st.disruptionsAllowed ?? 0}</span>],
+            [t("details.pdb.disruptionsAllowed"), <span className={(st.disruptionsAllowed ?? 0) > 0 ? undefined : "text-warning"}>{st.disruptionsAllowed ?? 0}</span>],
             [t("details.pdb.unhealthyEviction"), spec.unhealthyPodEvictionPolicy],
           ]}
         />

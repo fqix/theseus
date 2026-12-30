@@ -7,11 +7,12 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground shadow-2xs",
+        default: "border-transparent bg-primary text-primary-foreground",
         primary: "border-primary/20 bg-primary/12 text-primary",
         secondary: "border-border/60 bg-secondary text-secondary-foreground",
+        // the one solid tag of the app: production stands out without the red of failures
+        production: "border-transparent bg-foreground font-semibold text-background",
         destructive: "border-destructive/20 bg-destructive/12 text-destructive",
-        success: "border-success/20 bg-success/12 text-success",
         warning: "border-warning/25 bg-warning/12 text-warning",
         info: "border-info/20 bg-info/12 text-info",
         outline: "border-border/85 bg-background/50 text-muted-foreground",

@@ -1,5 +1,6 @@
 // Which connections AI may use; shared by the MCP access and AI chat settings.
 import type { ConnPolicy, ConnRef } from "@/api";
+import { ProductionBadge } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/i18n";
@@ -26,7 +27,7 @@ export function ConnectionAccess(props: { hint: string; connections: ConnRef[]; 
             <span className="font-medium">{connLabel(c)}</span>
             {c.alias && <span className="truncate text-xs text-muted-foreground">{c.name}</span>}
             {c.env && <Badge>{c.env}</Badge>}
-            {c.production && <Badge variant="destructive">{t("settings.access.productionBadge")}</Badge>}
+            {c.production && <ProductionBadge>{t("settings.access.productionBadge")}</ProductionBadge>}
           </div>
         ))}
       </div>

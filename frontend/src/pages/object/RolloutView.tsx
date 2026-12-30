@@ -61,7 +61,7 @@ export function RolloutView(props: { objRef: ObjectRef; kind: string; readOnly: 
             rows={revisions.map((r) => [
               <span className="flex items-center gap-1.5">
                 {r.revision}
-                {r.current && <Badge variant="primary">{t("object.rollout.current")}</Badge>}
+                {r.current && <Badge variant="secondary">{t("object.rollout.current")}</Badge>}
               </span>,
               <span title={r.created}>{age(r.created)}</span>,
               <span className="flex flex-col">

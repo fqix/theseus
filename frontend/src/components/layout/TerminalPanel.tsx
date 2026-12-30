@@ -3,7 +3,7 @@
 // collapsed; it can also take the whole main area. Sessions stay mounted while
 // the panel is collapsed or another tab is shown, so shells keep running.
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { BoxIcon, BugIcon, ChevronDownIcon, ChevronUpIcon, FilePlusIcon, Maximize2Icon, Minimize2Icon, PlusIcon, ServerIcon, SquareTerminalIcon, XIcon } from "lucide-react";
+import { BoxIcon, BugIcon, ChevronDownIcon, ChevronUpIcon, FilePlusIcon, LockIcon, Maximize2Icon, Minimize2Icon, PlusIcon, ServerIcon, SquareTerminalIcon, XIcon } from "lucide-react";
 import { AppService, BrowseService, errorMessage, type ConnectionView } from "@/api";
 import { DebugDialog } from "@/components/dialogs/DebugDialog";
 import { Button } from "@/components/ui/button";
@@ -153,11 +153,11 @@ export function TerminalPanel(props: {
                 className={cn(
                   "group flex h-6.5 max-w-[260px] min-w-0 shrink-0 cursor-default items-center gap-1.5 rounded-lg px-2 text-xs transition-all",
                   active
-                    ? "bg-background font-medium text-foreground shadow-2xs ring-1 ring-border/85"
+                    ? "bg-background font-medium text-foreground ring-1 ring-border/85"
                     : "text-muted-foreground hover:bg-accent/65 hover:text-foreground",
                 )}
               >
-                {conn?.production && <span className="size-1.5 shrink-0 rounded-full bg-destructive" />}
+                {conn?.production && <LockIcon className="size-3 shrink-0" strokeWidth={2.5} aria-label={t("shell.sidebar.prod")} />}
                 <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
                 <span className="truncate">{entryTitle(entry, conn ? connLabel(conn) : "?")}</span>
                 <button

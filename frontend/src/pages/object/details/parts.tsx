@@ -2,6 +2,7 @@
 // conditions and links to other objects.
 import { useState, type ReactNode } from "react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { StatusText } from "@/components/common";
 import { Copyable } from "@/components/common/Copy";
 import { Badge } from "@/components/ui/badge";
 import { useT } from "@/i18n";
@@ -24,7 +25,7 @@ export function Section(props: { title: string; children: ReactNode; aside?: Rea
   return (
     <section className="border-b border-border/65 px-4 py-3.5 last:border-b-0">
       <div className="mb-2.5 flex items-center gap-2">
-        <button className="flex items-center gap-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase transition-colors hover:text-foreground" onClick={() => setOpen((o) => !o)}>
+        <button className="flex items-center gap-1 text-[13px] font-semibold transition-colors hover:text-primary" onClick={() => setOpen((o) => !o)}>
           {open ? <ChevronDownIcon className="size-3" /> : <ChevronRightIcon className="size-3" />}
           {props.title}
         </button>
@@ -65,33 +66,10 @@ export function Addresses(props: { values: (string | undefined | null)[] | undef
   );
 }
 
-/** A status word colored by how it reads, shown as a subtle pill badge. */
+/** A status word, marked if it is not a good one. */
 export function Status(props: { value: string | undefined | null }) {
   if (!props.value) return null;
-  const tone = statusTone(props.value);
-  if (tone === "muted") return <span className="text-muted-foreground">{props.value}</span>;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11.5px] font-medium",
-        tone === "success" && "border-success/20 bg-success/10 text-success",
-        tone === "warning" && "border-warning/25 bg-warning/10 text-warning",
-        tone === "error" && "border-destructive/20 bg-destructive/10 text-destructive",
-        tone === "info" && "border-info/20 bg-info/10 text-info",
-      )}
-    >
-      <span
-        className={cn(
-          "size-1.5 rounded-full",
-          tone === "success" && "bg-success",
-          tone === "warning" && "bg-warning",
-          tone === "error" && "bg-destructive",
-          tone === "info" && "bg-info",
-        )}
-      />
-      {props.value}
-    </span>
-  );
+  return <StatusText tone={statusTone(props.value)}>{props.value}</StatusText>;
 }
 
 /** key=value badges, as for labels and selectors. */
@@ -201,7 +179,7 @@ const NEGATIVE = new Set(["MemoryPressure", "DiskPressure", "PIDPressure", "Netw
 
 function ConditionStatus({ type, status }: { type: string; status: string }) {
   const good = NEGATIVE.has(type) ? status === "False" : status === "True";
-  return <span className={cn("font-medium", status === "Unknown" ? "text-muted-foreground" : good ? "text-success" : "text-warning")}>{status}</span>;
+  return <span className={cn("font-medium", status === "Unknown" ? "text-muted-foreground" : !good && "text-warning")}>{status}</span>;
 }
 
 /** A small table of strings. */

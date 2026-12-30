@@ -7,7 +7,7 @@ export const health: Messages["health"] = {
   check: "检查",
   checkAll: "全部检查",
   checking: "正在检查…",
-  problems: { one: "发现 {count} 个问题。点开对象或用「诊断」查原因。", other: "发现 {count} 个问题。点开对象或用「诊断」查原因。" },
+  problems: "点开对象或用「诊断」查原因。",
   none: "没有发现问题。",
   partial: "没有发现问题，但有些项没有查全。",
   partialShort: "未发现问题，但没查全",

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIcon, ChevronRightIcon, LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
 import { BrowseService, errorMessage, type ConnectionView, type Health } from "@/api";
-import { ModeIcon, Notice } from "@/components/common";
+import { ModeIcon, Notice, ProductionBadge } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
@@ -51,16 +51,16 @@ export function EnvironmentHealthPage(props: {
   const busy = connections.some((c) => results[c.id]?.loading);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 px-5 py-2">
         <span className="truncate text-[13.5px] font-semibold tracking-tight">{t("health.environment", { env: props.env })}</span>
         <div className="flex-1" />
         <Button variant="outline" size="sm" disabled={busy || connections.length === 0} onClick={() => connections.forEach((c) => void check(c))}>
           {busy ? <LoaderCircleIcon className="animate-spin text-primary" /> : <RefreshCwIcon />} {t("health.checkAll")}
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {connections.length === 0 && <Notice kind="info">{t("health.noConnections")}</Notice>}
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col border-b border-border">
           {connections.map((c) => (
             <Cluster key={c.id} conn={c} result={connected.has(c.id) || results[c.id]?.error ? (results[c.id] ?? {}) : { loading: results[c.id]?.loading }} onCheck={() => void check(c)} onOpen={() => props.onOpen(c)} />
           ))}
@@ -74,7 +74,7 @@ function Verdict({ health }: { health: Health }) {
   const t = useT();
   const v = verdict(health);
   const text = { problems: t("health.found", { count: health.problems }), ok: t("health.ok"), partial: t("health.partialShort"), unchecked: t("health.notChecked") }[v];
-  return <span className={cn("text-[13px] font-medium whitespace-nowrap", v === "problems" ? "text-destructive" : v === "ok" ? "text-success" : "text-warning")}>{text}</span>;
+  return <span className={cn("text-[13px] font-medium whitespace-nowrap", v === "problems" ? "text-destructive" : v !== "ok" && "text-warning")}>{text}</span>;
 }
 
 function Cluster({ conn, result, onCheck, onOpen }: { conn: ConnectionView; result: Result; onCheck: () => void; onOpen: () => void }) {
@@ -86,15 +86,11 @@ function Cluster({ conn, result, onCheck, onOpen }: { conn: ConnectionView; resu
   const parts = [...found.filter((c) => c.kind !== EVENTS).map((c) => ({ kind: c.kind, count: c.found })), ...(firing ? [{ kind: ALERTS, count: firing }] : []), ...found.filter((c) => c.kind === EVENTS).map((c) => ({ kind: c.kind, count: c.found }))];
   const incomplete = (h?.checks ?? []).filter((c) => c.note).length;
   return (
-    <div className="rounded-xl border border-border/85 bg-card p-4 shadow-2xs">
+    <div className="border-t border-border py-3">
       <div className="flex items-center gap-2">
         <ModeIcon mode={conn.mode} className="size-4 shrink-0" />
-        <span className="truncate text-[13px] font-semibold">{connLabel(conn)}</span>
-        {conn.production && (
-          <Badge variant="destructive" className="px-1 py-0 text-[10px] leading-4">
-            {t("shell.sidebar.prod")}
-          </Badge>
-        )}
+        <span className="ship-name truncate text-[15px]">{connLabel(conn)}</span>
+        {conn.production && <ProductionBadge />}
         {h && <Verdict health={h} />}
         <div className="flex-1" />
         <Button variant="ghost" size="sm" disabled={result.loading} onClick={onCheck}>

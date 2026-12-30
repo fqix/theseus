@@ -30,7 +30,8 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { BrowseService, errorMessage, isUnreachable, newOpId, onChanged, type ConnectionView, type GPUNode, type ObjectRef, type TableView, type UsageList } from "@/api";
-import { Notice } from "@/components/common";
+import { Notice, ReadOnlyTag, StatusText } from "@/components/common";
+import { PLANK_KINDS, Planks, usePlanks } from "@/components/common/Planks";
 import { NamespacePicker } from "@/components/common/NamespacePicker";
 import { useCopy } from "@/components/common/Copy";
 import { ApplyDialog } from "@/components/dialogs/ApplyDialog";
@@ -283,7 +284,7 @@ export function ResourceListPage(props: {
   const showUsage = !!usage?.available;
   const showGPUs = gpus.size > 0;
   const allColumns = useMemo(() => availableColumns(table, [...(showUsage ? ["CPU", "Memory"] : []), ...(showGPUs ? ["GPU"] : [])], columnSettings.labels), [table, showUsage, showGPUs, columnSettings.labels]);
-  const showNS = props.namespaced && scope.length !== 1;
+  const wantNS = props.namespaced && scope.length !== 1;
   // the columns the user wants, and the wide ones that say something about any row
   const candidates = useMemo(
     () =>
@@ -295,8 +296,21 @@ export function ResourceListPage(props: {
   // not the one the list is sorted by, or the rows would change places when it goes
   const optional = candidates.filter((c, i) => i > 0 && c.key !== sort?.col && isOptional(c, columnSettings)).map((c) => c.key);
   const fixed = candidates.filter((c) => !optional.includes(c.key)).map((c) => c.key);
+  // beside the drawer, which has all of its object, only the name and the status stay for sure: whole, not cut off by it
+  const beside = drawer.length > 0;
+  const status = candidates.find((c) => ["Status", "Phase"].includes(c.name)) ?? candidates.find((c) => c.name === "Ready");
+  const stays = (key: string) => !beside || [candidates[0]?.key, status?.key, sort?.col].includes(key);
+  const always = [...(wantNS ? [NS_COLUMN] : []), ...fixed];
   const drag = useRef<ColumnDrag>({ active: false, relax: () => {} });
-  const { box, noRoom } = useColumnRoom(table?.query ?? "", showNS ? [NS_COLUMN, ...fixed] : fixed, optional, columnSettings.widths, drag);
+  const { box, noRoom, squeezed } = useColumnRoom(
+    table?.query ?? "",
+    always.filter(stays),
+    [...fixed.filter((key) => !stays(key)), ...(wantNS && !stays(NS_COLUMN) ? [NS_COLUMN] : []), ...optional],
+    columnSettings.widths,
+    drag,
+    beside ? candidates[0]?.key : undefined,
+  );
+  const showNS = wantNS && !noRoom.includes(NS_COLUMN);
   const columns = useMemo(() => candidates.filter((c) => !noRoom.includes(c.key)), [candidates, noRoom]);
   const changeColumns = (s: ColumnSettings) => {
     setColumnSettings(s);
@@ -325,6 +339,12 @@ export function ResourceListPage(props: {
     return sort.desc ? sorted.reverse() : sorted;
   }, [table, filter, sort, columns, usageOf, gpus]);
 
+  // the pods of workloads, beside how many are ready
+  const hasPlanks = PLANK_KINDS.includes(table?.kind ?? "") && resource.endsWith(".apps");
+  const planks = usePlanks(conn, scope, hasPlanks ? table!.kind : null, table);
+  const planksOf = useMemo(() => new Map((planks ?? []).map((w) => [rowKey(w), w])), [planks]);
+  const plankColumn = hasPlanks ? columns.find((c) => c.name === "Ready")?.key : undefined;
+
   const selected = drawer.length > 0 ? targetKey(drawer[0]) : "";
   const kind = table?.kind ?? "";
   const target = (r: Row, tab?: DrawerTab): ObjectTarget => ({ resource, kind, namespace: r.namespace, name: r.name, tab });
@@ -344,7 +364,7 @@ export function ResourceListPage(props: {
   const keys = [...(showNS ? [NS_COLUMN] : []), ...columns.map((c) => c.key)];
   const widths = useColumnWidths(keys, columnSettings.widths, drag, (key, width) => changeColumns(setWidth(key, width, columnSettings)));
   const header = (label: string, col: string, title?: string) => (
-    <th key={col} title={title} data-col={col} style={widths.headerStyle(col)} className="relative px-3 py-2 font-semibold whitespace-nowrap">
+    <th key={col} title={title} data-col={col} style={widths.headerStyle(col, col === columns[0]?.key ? squeezed : undefined)} className="relative px-3 py-2 font-medium whitespace-nowrap">
       {col !== keys[0] && (
         // resizes the column before it
         <div
@@ -365,8 +385,9 @@ export function ResourceListPage(props: {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/75 bg-muted/20 px-3.5 py-2">
-        <span className="text-[13.5px] font-semibold tracking-tight">{props.title}</span>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/75 px-3.5 py-2">
+        <span className="text-[13.5px] font-semibold">{props.title}</span>
+        <ReadOnlyTag conn={conn} />
         {props.namespaced && nsError && (
           <Tip label={t("resource.list.nsUnlistable", { error: nsError })}>
             <form
@@ -389,7 +410,7 @@ export function ResourceListPage(props: {
         >
           <Input className="h-8 w-48 font-mono text-xs placeholder:font-sans" placeholder={t("resource.list.labelPlaceholder")} value={labelInput} onChange={(e) => setLabelInput(e.target.value)} />
         </form>
-        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-2.5 shadow-2xs transition-all focus-within:border-primary/60 focus-within:ring-[3px] focus-within:ring-primary/18">
+        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-2.5 transition-colors focus-within:border-primary/60 focus-within:ring-[3px] focus-within:ring-primary/18">
           <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <input spellCheck={false} autoCorrect="off" autoCapitalize="off" className="w-32 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/80" placeholder={t("resource.list.filterPlaceholder")} value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
@@ -429,7 +450,7 @@ export function ResourceListPage(props: {
           {applying && <ApplyDialog conn={conn} namespace={scope.length === 1 ? scope[0] : ""} onClose={() => setApplying(false)} />}
           {live && (
             <Tip label={t("resource.list.liveTip")}>
-              <span className="flex items-center gap-1.5 rounded-full border border-success/25 bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success">
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <RadioIcon className="size-3" /> {t("resource.list.live")}
               </span>
             </Tip>
@@ -456,7 +477,7 @@ export function ResourceListPage(props: {
           <div ref={box} className="min-h-0 flex-1 overflow-auto">
             {table && (
               <table ref={widths.table} style={widths.tableStyle} className="w-full text-[13px]">
-                <thead className="sticky top-0 z-10 bg-muted/45 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase backdrop-blur-md shadow-[0_1px_0_var(--border)]">
+                <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-medium text-muted-foreground shadow-[0_1px_0_var(--border)]">
                   <tr>
                     <th className="w-8 pl-3">
                       <Checkbox checked={allPicked} onCheckedChange={(v) => setPicked(v === true ? new Set(rows.map(rowKey)) : new Set())} aria-label={t("resource.list.selectAll")} />
@@ -473,8 +494,8 @@ export function ResourceListPage(props: {
                         <tr
                           data-keeps-drawer
                           className={cn(
-                            "cursor-default border-b border-border/50 transition-colors hover:bg-primary/[0.045] dark:hover:bg-white/[0.03]",
-                            selected === targetKey(target(r)) && "bg-primary/10 hover:bg-primary/12",
+                            "cursor-default border-b border-border/50 transition-colors hover:bg-muted",
+                            selected === targetKey(target(r)) && "bg-accent hover:bg-accent",
                             picked.has(rowKey(r)) && "bg-primary/[0.06]",
                           )}
                           onClick={() => setDrawer([target(r)])}
@@ -484,7 +505,7 @@ export function ResourceListPage(props: {
                           </td>
                           {showNS && <td style={widths.cellStyle(NS_COLUMN)} title={r.namespace} className="truncate px-3 py-2 text-muted-foreground">{r.namespace}</td>}
                           {columns.map((column, i) => {
-                            const style = widths.cellStyle(column.key);
+                            const style = widths.cellStyle(column.key, i === 0 ? squeezed : undefined);
                             if (column.key === "live:gpu") return <GPUCell key={column.key} style={style} node={gpus.get(r.name)} />;
                             if (column.kind === "live") {
                               const metric = column.key === "live:cpu" ? "cpu" : "memory";
@@ -493,29 +514,15 @@ export function ResourceListPage(props: {
                             const c = r.cells[column.cell] ?? "";
                             const colName = column.kind === "label" ? "" : column.name;
                             const tone = cellTone(colName, c);
-                            const isStatusPill = (colName === "Status" || colName === "Phase") && tone && tone !== "muted";
+                            const isStatus = colName === "Status" || colName === "Phase";
                             return (
-                              <td key={column.key} style={style} className={cn("truncate px-3 py-2", i === 0 && "font-medium text-foreground", !isStatusPill && tone && TONE_TEXT[tone])} title={c}>
-                                {isStatusPill ? (
-                                  <span
-                                    className={cn(
-                                      "inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11.5px] font-medium",
-                                      tone === "success" && "border-success/20 bg-success/10 text-success",
-                                      tone === "warning" && "border-warning/25 bg-warning/10 text-warning",
-                                      tone === "error" && "border-destructive/20 bg-destructive/10 text-destructive",
-                                      tone === "info" && "border-info/20 bg-info/10 text-info",
-                                    )}
-                                  >
-                                    <span
-                                      className={cn(
-                                        "size-1.5 rounded-full",
-                                        tone === "success" && "bg-success",
-                                        tone === "warning" && "bg-warning",
-                                        tone === "error" && "bg-destructive",
-                                        tone === "info" && "bg-info",
-                                      )}
-                                    />
-                                    {c}
+                              <td key={column.key} style={style} className={cn("truncate px-3 py-2", i === 0 && "font-medium text-foreground", !isStatus && (tone === "warning" || tone === "error") && TONE_TEXT[tone])} title={c}>
+                                {isStatus ? (
+                                  <StatusText tone={tone ?? "muted"}>{c}</StatusText>
+                                ) : column.key === plankColumn && planksOf.has(rowKey(r)) ? (
+                                  <span className="flex items-center gap-2.5">
+                                    <span className="min-w-10 tabular-nums">{c}</span>
+                                    <Planks w={planksOf.get(rowKey(r))!} max={14} />
                                   </span>
                                 ) : i === 0 && isService ? (
                                   <span className="flex items-center gap-2">

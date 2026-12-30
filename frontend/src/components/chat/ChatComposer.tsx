@@ -2,7 +2,7 @@
 // it, and below it the mode, the model and the connection.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ComposerPrimitive, useAui, useAuiState, type DirectiveFormatter, type TriggerAdapter, type TriggerItem } from "@assistant-ui/react";
-import { ArrowUpIcon, AtSignIcon, BookOpenIcon, CheckIcon, ChevronDownIcon, FileTextIcon, ImageIcon, ListPlusIcon, LoaderCircleIcon, NotebookPenIcon, PaperclipIcon, PlayIcon, PlusIcon, ScrollTextIcon, ServerIcon, SettingsIcon, SquareIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, AtSignIcon, BookOpenIcon, CheckIcon, ChevronDownIcon, FileTextIcon, ImageIcon, ListPlusIcon, LoaderCircleIcon, LockIcon, NotebookPenIcon, PaperclipIcon, PlayIcon, PlusIcon, ScrollTextIcon, ServerIcon, SettingsIcon, SquareIcon, XIcon } from "lucide-react";
 import { ChatService, errorMessage, type ChatAttachment, type ChatConfigView, type ChatMessage, type ChatObject, type ChatSettingsView, type ChatSkill, type ConnectionView } from "@/api";
 import { addFiles } from "@/components/chat/attachments";
 import { COMPACT_MENU } from "@/components/chat/menu";
@@ -113,7 +113,7 @@ export function ChatComposer(props: {
         )}
         <ComposerPrimitive.Root
           className={cn(
-            "flex flex-col gap-1.5 rounded-xl border border-border/85 bg-card/85 p-2 shadow-2xs transition-all focus-within:border-primary/55 focus-within:ring-[3px] focus-within:ring-primary/15",
+            "flex flex-col gap-1.5 rounded-xl border border-border/85 bg-card/85 p-2 transition-all focus-within:border-primary/55 focus-within:ring-[3px] focus-within:ring-primary/15",
             props.execute && "border-warning/60 focus-within:border-warning focus-within:ring-warning/15",
             dropping && "border-dashed border-info bg-info/5",
           )}
@@ -494,7 +494,7 @@ function ConnectionMenu(props: { target: ChatTarget; connections: ConnectionView
   const t = useT();
   const { conn, pinned } = props.target;
   return (
-    <BarMenu icon={pinned ? <AtSignIcon /> : <ServerIcon />} label={conn ? connLabel(conn) : t("chat.target.none")} title={t("chat.target.title")} className={conn?.production ? "text-destructive" : undefined}>
+    <BarMenu icon={conn?.production ? <LockIcon strokeWidth={2.5} aria-label={t("common.production")} /> : pinned ? <AtSignIcon /> : <ServerIcon />} label={conn ? connLabel(conn) : t("chat.target.none")} title={t("chat.target.title")} className={conn?.production ? "font-semibold text-foreground" : undefined}>
       <Choice checked={!pinned} label={t("chat.target.follow")} title={t("chat.target.followHint")} onSelect={() => props.onPin(null)} />
       {props.connections.length > 0 && <DropdownMenuSeparator />}
       {props.connections.map((c) => {

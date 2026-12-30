@@ -85,7 +85,7 @@ export function AppToolbar(props: {
   return (
     <header
       className={cn(
-        "drag-region flex shrink-0 items-center gap-1.5 border-b border-border/75 bg-background/85 px-2.5 backdrop-blur-md",
+        "drag-region flex shrink-0 items-center gap-1.5 border-b border-border/75 bg-background px-2.5",
         !props.sidebarOpen && isMac ? "h-[46px] pt-0.5 pl-[92px]" : "h-10",
       )}
     >

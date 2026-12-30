@@ -1,8 +1,7 @@
 // The environment of a connection: one there is, or the name of a new one.
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import type { Environment } from "@/api";
-import { Field } from "@/components/common";
-import { Badge } from "@/components/ui/badge";
+import { Field, ProductionBadge } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -37,9 +36,7 @@ export function EnvironmentField(props: { value: string; envs: Environment[]; hi
                 </span>
                 <span className="truncate">{env.name}</span>
                 {env.production && (
-                  <Badge variant="destructive" className="px-1 py-0 text-[10px] leading-4">
-                    {t("shell.sidebar.prod")}
-                  </Badge>
+                  <ProductionBadge small />
                 )}
               </DropdownMenuItem>
             ))}
