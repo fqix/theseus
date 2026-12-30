@@ -357,9 +357,14 @@ export function AppSidebar(props: {
     >
       <div
         data-keeps-drawer
-        className="absolute inset-y-2 -right-1 z-20 w-1.5 cursor-col-resize rounded-full transition-colors hover:bg-primary/35"
+        className="group absolute inset-y-2 -right-1 z-20 flex w-[7px] cursor-col-resize flex-col items-center justify-center gap-0.5 rounded-full transition-colors hover:bg-primary/35"
         onPointerDown={startResize}
-      />
+      >
+        {/* the grip, centered on the main area's border */}
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="size-[3px] shrink-0 rounded-full bg-muted-foreground/70 transition-colors group-hover:bg-foreground" />
+        ))}
+      </div>
 
       {/* Top sidebar chrome: leaves clean breathing room for macOS traffic lights */}
       <div

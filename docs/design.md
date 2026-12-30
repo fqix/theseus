@@ -442,7 +442,7 @@ namespace / 资源类型命中限制 ──▶ DENIED
 
 技术：Wails v3（2026-10-26 发布 v3.0.0，当前 Latest 为 v3.1.0）+ React + TS + Vite；最初的布局与风格借鉴 DBX（Apache-2.0，不拷贝其代码与品牌元素），现在改为 Linear / Raycast 式的工作区布局；技术栈同 shadcn/ui（Tailwind v4、Radix、lucide-react、Geist 字体），默认配色为偏靛蓝的灰阶。
 
-布局（2026-12-21 起向 Claude Code 桌面版靠拢）：左侧是通高的侧栏，宽度可拖动，也可收起（连接树的展开状态保留）：顶部为收起按钮（macOS 上留出红绿灯按钮的位置）和通栏的「新建连接」入口（菜单里还有导入 kubeconfig、新建环境），中间是搜索和按环境分组的连接树（双击集群后换成这个集群的菜单，见「进入集群」），底部为 MCP 状态、刷新、亮 / 暗切换和设置。右侧是圆角的工作区卡片：顶栏放标签页（放不下时先缩窄再横向滚动，当前标签始终可见）、命令面板入口、更新中心，以及终端面板和右侧面板的开关（终端、AI 对话、本地联调、端口转发）；下面是主区（没有标签页时为欢迎页：统计、Quick Start、Shortcuts、MCP 注册命令），主区底部停靠终端面板（可拖高、收起时只留标签栏、可最大化占满主区），右边是右侧面板，两者可以同时打开。不再有状态栏。侧栏收起时，展开、新建、亮 / 暗切换和设置按钮移到顶栏。
+布局（2026-12-21 起向 Claude Code 桌面版靠拢）：左侧是通高的侧栏，宽度可拖动（分隔线中间有三个点的手柄），也可收起（连接树的展开状态保留）：顶部为收起按钮（macOS 上留出红绿灯按钮的位置）和通栏的「新建连接」入口（菜单里还有导入 kubeconfig、新建环境），中间是搜索和按环境分组的连接树（双击集群后换成这个集群的菜单，见「进入集群」），底部为 MCP 状态、刷新、亮 / 暗切换和设置。右侧是圆角的工作区卡片：顶栏放标签页（放不下时先缩窄再横向滚动，当前标签始终可见）、命令面板入口、更新中心，以及终端面板和右侧面板的开关（终端、AI 对话、本地联调、端口转发）；下面是主区（没有标签页时为欢迎页：统计、Quick Start、Shortcuts、MCP 注册命令），主区底部停靠终端面板（可拖高、收起时只留标签栏、可最大化占满主区），右边是右侧面板，两者可以同时打开。不再有状态栏。侧栏收起时，展开、新建、亮 / 暗切换和设置按钮移到顶栏。
 - 右侧面板（`components/layout/SidePanel.tsx`）：一个面板放 AI 对话、本地联调（§10.2、§10.3）、端口转发、文件传输四个页签，顶栏上 AI 和本地联调各有一个按钮，一次显示一个；可拖宽（宽度记在 localStorage）、最大化（代替主区）、关闭，打开状态、当前页签和最大化也记住。对话在隐藏时保持挂载，回答不中断；`⇧⌘L` 切到对话页签，已经显示时再按则关闭面板。页签上显示正在运行的转发数和传输数。终端（2026-12-21 一度并进右侧面板，后又移回）停靠在主区底部，``Ctrl+` `` 打开或收起，打开 Shell、调试容器、Create resource 时自动展开；终端会话在收起时也保持挂载。
 - 对象详情抽屉和页面内容并排，挤窄内容而不盖住它；页面宽度放不下「详情最小宽度 + 内容 240px」时改为盖在内容上。Helm release 抽屉上再打开的对象抽屉仍叠放在它上面。抽屉归各个标签页自己，切换标签页时各自保留。
 - 配色：默认 Clay Light / Clay Dark（暖色纸张底、陶土色强调、大标题用衬线字体，`--display-font`），没选过主题时按系统浅色 / 深色二选一；亮暗切换按钮在一对主题之间切换。共 10 套主题，浅色深色两两成对（`themes.ts` 的 `pair`）。连接对话框为 Basic / Access / Cluster & TLS / MCP credentials 标签页，底部 Test Connection 可测试未保存的草稿；MCP 权限在设置对话框里。
@@ -492,7 +492,8 @@ namespace / 资源类型命中限制 ──▶ DENIED
   - 另有两个我们加的宽列 Controlled By（控制器的 `Kind/名字`）和 Labels（同 `--show-labels`），取自行里的元数据，所以 ConfigMap、Secret、Namespace、自定义资源等没有宽列的类型也有，不增加请求；排在集群给的列之后。
   - 设置按资源类型存在 localStorage（`theseus.columns`，不分版本，所有连接共用），只记与默认的差别，恢复默认就删除。列名忽略大小写，因为 ssh-kubectl 从打印的大写表头还原，`IP` 会变成 `Ip`；集群没有的列不显示，但设置和顺序保留。
   - 数据：`BrowseService.List` 的 `ExtraColumns`。API server 总是返回宽列和带 label 的元数据，所以 direct 和 ssh-tunnel 不增加请求；前端总是要宽列，ssh-kubectl 每次读列表因此在同一会话里多执行一次 `kubectl get`。改列不重开 watch，只在表里缺某个 label 列时重新读一次列表。排序记列的 key 而不是位置，正在排序的列被隐藏后就不排序。
-  - 没有服务端 Table 的类型（如 metrics.k8s.io）和 ssh-kubectl 的 events 没有宽列（包括这两列），label 列可用。关联对象的表格和 MCP 的输出不受影响。没有做：annotation 列、JSONPath 列、列宽调整。
+  - 没有服务端 Table 的类型（如 metrics.k8s.io）和 ssh-kubectl 的 events 没有宽列（包括这两列），label 列可用。关联对象的表格和 MCP 的输出不受影响。没有做：annotation 列、JSONPath 列。
+  - 列宽（`pages/resource/useColumnWidths.ts`）：两列之间有六个点的手柄，拖动调整它左边那一列，双击恢复自动宽度；最后一列右边没有手柄，占剩下的宽度。只记住拖过的列的宽度，和列的其他设置存在一起，「列」菜单的恢复默认也会清除；其余各列仍按内容自动分配。拖动后其他列保持当时的宽度、只由最后一列伸缩，直到列表的宽度或显示的列变化，或者要横向滚动时。自动显示的宽列按拖过的列宽计算放不放得下：拖窄后空出的地方够就多显示，拖宽后不够就收起。
 - 实时用量（metrics-server，`BrowseService.Usage` / `ContainerUsage`）：Pod、Node 列表加 CPU / 内存列（Node 带占 allocatable 的比例），Pod 详情显示整体和每个容器的用量，Node 详情显示占 allocatable 的比例，概览页加「Usage」环。读不到 metrics API（没装 metrics-server、无权限）时 `available=false`，界面隐藏这些内容，不算错误。每 30 秒刷新，列表变化时最多 10 秒刷新一次。
 - exec 终端：Pod 抽屉的 Shell 标签（xterm.js），可选容器；默认命令先找 bash，没有就用 sh；输出每 20ms 合并成一个事件（base64）推给前端；切换标签不断开，Reconnect 重建。生产连接禁用。
 - 调试容器（`internal/service/debug.go`，`BrowseService.StartDebug`）：Pod 抽屉的 Debug 按钮和列表右键菜单，往运行中的 Pod 加一个临时容器（ephemeral container），在终端面板里打开它的 shell，用于没有 shell 的镜像，相当于 `kubectl debug -it --target`。

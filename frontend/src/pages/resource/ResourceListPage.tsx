@@ -1,9 +1,10 @@
 // A resource type as a live table: namespace (one, several or all) and label
-// filters, refreshed by a watch; columns sort on click and can be chosen, and
-// those of kubectl get -o wide are shown while there is room; rows open in the
-// details drawer, have a context menu and can be picked for a batch delete.
+// filters, refreshed by a watch; columns sort on click, can be chosen and
+// dragged wider or narrower, and those of kubectl get -o wide are shown while
+// there is room; rows open in the details drawer, have a context menu and can
+// be picked for a batch delete.
 // Pods and nodes get live CPU and memory columns when metrics-server runs.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -13,6 +14,7 @@ import {
   FileCode2Icon,
   FilePlus2Icon,
   FolderSyncIcon,
+  GripVerticalIcon,
   InfoIcon,
   LaptopIcon,
   ListIcon,
@@ -49,7 +51,8 @@ import { DiagnoseDialog } from "@/pages/object/DiagnoseDialog";
 import { cn } from "@/utils";
 import { ColumnPicker } from "./ColumnPicker";
 import { useColumnRoom } from "./useColumnRoom";
-import { availableColumns, isOptional, loadColumns, orderColumns, saveColumns, type ColumnSettings, type TableColumns } from "@/utils/columns";
+import { useColumnWidths, type ColumnDrag } from "./useColumnWidths";
+import { availableColumns, isOptional, loadColumns, orderColumns, saveColumns, setWidth, type ColumnSettings, type TableColumns } from "@/utils/columns";
 import { cellTone, formatBytes, formatCores, targetKey, TONE_TEXT, type DrawerTab, type ObjectTarget } from "@/utils/k8s";
 import { isReadOnly, readOnlyReason } from "@/utils/connection";
 import { interceptOf } from "@/utils/intercept";
@@ -292,7 +295,8 @@ export function ResourceListPage(props: {
   // not the one the list is sorted by, or the rows would change places when it goes
   const optional = candidates.filter((c, i) => i > 0 && c.key !== sort?.col && isOptional(c, columnSettings)).map((c) => c.key);
   const fixed = candidates.filter((c) => !optional.includes(c.key)).map((c) => c.key);
-  const { box, noRoom } = useColumnRoom([table?.query, showNS, ...fixed].join(), optional);
+  const drag = useRef<ColumnDrag>({ active: false, relax: () => {} });
+  const { box, noRoom } = useColumnRoom(table?.query ?? "", showNS ? [NS_COLUMN, ...fixed] : fixed, optional, columnSettings.widths, drag);
   const columns = useMemo(() => candidates.filter((c) => !noRoom.includes(c.key)), [candidates, noRoom]);
   const changeColumns = (s: ColumnSettings) => {
     setColumnSettings(s);
@@ -337,11 +341,24 @@ export function ResourceListPage(props: {
       return n;
     });
 
+  const keys = [...(showNS ? [NS_COLUMN] : []), ...columns.map((c) => c.key)];
+  const widths = useColumnWidths(keys, columnSettings.widths, drag, (key, width) => changeColumns(setWidth(key, width, columnSettings)));
   const header = (label: string, col: string, title?: string) => (
-    <th key={col} title={title} data-optional={optional.includes(col) ? col : undefined} className="px-3 py-2 font-semibold whitespace-nowrap">
-      <button className="flex items-center gap-1 transition-colors hover:text-foreground" onClick={() => toggleSort(col)}>
-        {label}
-        {sort?.col === col && (sort.desc ? <ArrowDownIcon className="size-3 text-primary" /> : <ArrowUpIcon className="size-3 text-primary" />)}
+    <th key={col} title={title} data-col={col} style={widths.headerStyle(col)} className="relative px-3 py-2 font-semibold whitespace-nowrap">
+      {col !== keys[0] && (
+        // resizes the column before it
+        <div
+          data-keeps-drawer
+          className="absolute inset-y-0 -left-0.5 flex w-3 cursor-col-resize items-center justify-center text-muted-foreground/70 transition-colors hover:bg-primary/35 hover:text-foreground"
+          onPointerDown={(e) => widths.startResize(keys[keys.indexOf(col) - 1], e)}
+          onDoubleClick={() => widths.reset(keys[keys.indexOf(col) - 1])}
+        >
+          <GripVerticalIcon className="size-3 shrink-0" />
+        </div>
+      )}
+      <button className="flex max-w-full items-center gap-1 transition-colors hover:text-foreground" onClick={() => toggleSort(col)}>
+        <span className="truncate">{label}</span>
+        {sort?.col === col && (sort.desc ? <ArrowDownIcon className="size-3 shrink-0 text-primary" /> : <ArrowUpIcon className="size-3 shrink-0 text-primary" />)}
       </button>
     </th>
   );
@@ -393,7 +410,15 @@ export function ResourceListPage(props: {
               </Button>
             </>
           )}
-          <ColumnPicker columns={allColumns} shown={columns} settings={columnSettings} onChange={changeColumns} />
+          <ColumnPicker
+            columns={allColumns}
+            shown={columns}
+            settings={columnSettings}
+            onChange={(s) => {
+              drag.current.relax(); // the widths may have been reset
+              changeColumns(s);
+            }}
+          />
           <Tip label={readOnly ? readOnlyReason(conn) : t("resource.list.applyTip")}>
             <span>
               <Button variant="outline" size="xs" disabled={readOnly} onClick={() => setApplying(true)}>
@@ -430,7 +455,7 @@ export function ResourceListPage(props: {
         <div className="flex min-w-0 flex-1 flex-col">
           <div ref={box} className="min-h-0 flex-1 overflow-auto">
             {table && (
-              <table className="w-full text-[13px]">
+              <table ref={widths.table} style={widths.tableStyle} className="w-full text-[13px]">
                 <thead className="sticky top-0 z-10 bg-muted/45 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase backdrop-blur-md shadow-[0_1px_0_var(--border)]">
                   <tr>
                     <th className="w-8 pl-3">
@@ -457,19 +482,20 @@ export function ResourceListPage(props: {
                           <td className="w-8 pl-3" onClick={(e) => e.stopPropagation()}>
                             <Checkbox checked={picked.has(rowKey(r))} onCheckedChange={() => togglePick(r)} aria-label={t("resource.list.selectRow", { name: r.name })} />
                           </td>
-                          {showNS && <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{r.namespace}</td>}
+                          {showNS && <td style={widths.cellStyle(NS_COLUMN)} title={r.namespace} className="truncate px-3 py-2 text-muted-foreground">{r.namespace}</td>}
                           {columns.map((column, i) => {
-                            if (column.key === "live:gpu") return <GPUCell key={column.key} node={gpus.get(r.name)} />;
+                            const style = widths.cellStyle(column.key);
+                            if (column.key === "live:gpu") return <GPUCell key={column.key} style={style} node={gpus.get(r.name)} />;
                             if (column.kind === "live") {
                               const metric = column.key === "live:cpu" ? "cpu" : "memory";
-                              return <UsageCell key={column.key} metric={metric} value={usageOf(r)?.[metric]} allocatable={usageKind === "nodes" ? usage?.allocatable?.[r.name]?.[metric] : undefined} />;
+                              return <UsageCell key={column.key} style={style} metric={metric} value={usageOf(r)?.[metric]} allocatable={usageKind === "nodes" ? usage?.allocatable?.[r.name]?.[metric] : undefined} />;
                             }
                             const c = r.cells[column.cell] ?? "";
                             const colName = column.kind === "label" ? "" : column.name;
                             const tone = cellTone(colName, c);
                             const isStatusPill = (colName === "Status" || colName === "Phase") && tone && tone !== "muted";
                             return (
-                              <td key={column.key} className={cn("max-w-[420px] truncate px-3 py-2 whitespace-nowrap", i === 0 && "font-medium text-foreground", !isStatusPill && tone && TONE_TEXT[tone])} title={c}>
+                              <td key={column.key} style={style} className={cn("truncate px-3 py-2", i === 0 && "font-medium text-foreground", !isStatusPill && tone && TONE_TEXT[tone])} title={c}>
                                 {isStatusPill ? (
                                   <span
                                     className={cn(
@@ -493,7 +519,7 @@ export function ResourceListPage(props: {
                                   </span>
                                 ) : i === 0 && isService ? (
                                   <span className="flex items-center gap-2">
-                                    {c}
+                                    <span className="truncate">{c}</span>
                                     <InterceptTag connID={conn.id} namespace={r.namespace} service={r.name} taken={taken.get(rowKey(r))} />
                                   </span>
                                 ) : (
@@ -640,14 +666,14 @@ function ageSeconds(age: string): number {
 const requestedGPUs = (n: GPUNode | undefined) => (n?.resources ?? []).reduce((sum, r) => sum + r.requested, n ? 0 : -1);
 
 /** GPUs requested of those a node offers, a line for each resource. */
-function GPUCell({ node }: { node?: GPUNode }) {
+function GPUCell({ node, style }: { node?: GPUNode; style: CSSProperties }) {
   const t = useT();
   const resources = node?.resources ?? [];
   return (
-    <td className="px-3 py-1.5 whitespace-nowrap tabular-nums">
+    <td style={style} className="truncate px-3 py-1.5 tabular-nums">
       {resources.length === 0 && <span className="text-muted-foreground">-</span>}
       {resources.map((r) => (
-        <div key={r.name} title={r.name}>
+        <div key={r.name} title={r.name} className="truncate">
           {r.requested} / {r.allocatable}
           {r.unavailable > 0 && <span className="text-xs text-destructive"> {t("gpu.unavailable", { count: r.unavailable })}</span>}
           {(resources.length > 1 || r.name !== "nvidia.com/gpu") && <span className="text-xs text-muted-foreground"> {r.name.slice(r.name.indexOf("/") + 1)}</span>}
@@ -658,10 +684,10 @@ function GPUCell({ node }: { node?: GPUNode }) {
 }
 
 /** A live CPU or memory cell; for nodes also the share of what they can allocate. */
-function UsageCell({ metric, value, allocatable }: { metric: "cpu" | "memory"; value?: number; allocatable?: number }) {
-  if (value === undefined) return <td className="px-3 py-1.5 text-muted-foreground">-</td>;
+function UsageCell({ metric, value, allocatable, style }: { metric: "cpu" | "memory"; value?: number; allocatable?: number; style: CSSProperties }) {
+  if (value === undefined) return <td style={style} className="px-3 py-1.5 text-muted-foreground">-</td>;
   return (
-    <td className="px-3 py-1.5 whitespace-nowrap tabular-nums">
+    <td style={style} className="truncate px-3 py-1.5 tabular-nums">
       {metric === "cpu" ? formatCores(value) : formatBytes(value)}
       {!!allocatable && <span className="text-muted-foreground"> ({Math.round((value / allocatable) * 100)}%)</span>}
     </td>

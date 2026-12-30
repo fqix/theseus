@@ -1,37 +1,41 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { ColumnDrag } from "./useColumnWidths";
 
 const NONE: string[] = [];
 
 /**
- * Finds which of the optional columns a table has no room for, so that it does
- * not have to scroll sideways because of them. Put box on the element that
- * scrolls and data-optional={key} on the headers of these columns. A change of
- * layout, which names everything else that makes the table wider or narrower,
- * measures them all again.
+ * Finds which of the optional columns a table has no room for beside the fixed
+ * ones, so that it does not have to scroll sideways because of them. Put box on
+ * the element that scrolls and data-col={key} on the headers. widths has the
+ * columns with a set width; none come or go while the user drags one. Other
+ * contents or fixed columns measure them all again.
  */
-export function useColumnRoom(layout: string, optional: string[]) {
+export function useColumnRoom(contents: string, fixed: string[], optional: string[], widths: Record<string, number>, drag: RefObject<ColumnDrag>) {
+  const layout = [contents, ...fixed].join();
   const box = useRef<HTMLDivElement>(null);
-  // widths without any space to spare, known once the table did not fit
-  const measured = useRef({ layout, others: 0, widths: new Map<string, number>() });
+  // widths without any space to spare, known once the table did not fit; rest is what is no column
+  const measured = useRef({ layout, rest: 0, widths: new Map<string, number>() });
   const [state, setState] = useState({ layout, noRoom: NONE });
   const noRoom = state.layout === layout ? state.noRoom : NONE;
 
   const fit = () => {
     const el = box.current;
-    if (!el?.clientWidth) return; // not visible
-    if (measured.current.layout !== layout) measured.current = { layout, others: 0, widths: new Map() };
+    if (!el?.clientWidth || drag.current.active) return; // no width: not visible
+    if (measured.current.layout !== layout) measured.current = { layout, rest: 0, widths: new Map() };
     const m = measured.current;
+    if (el.scrollWidth > el.clientWidth) drag.current.relax(); // the others may become narrower
     if (el.scrollWidth > el.clientWidth) {
-      m.others = el.scrollWidth;
-      el.querySelectorAll<HTMLElement>("th[data-optional]").forEach((th) => {
+      m.rest = el.scrollWidth;
+      el.querySelectorAll<HTMLElement>("th[data-col]").forEach((th) => {
         const width = th.getBoundingClientRect().width;
-        m.widths.set(th.dataset.optional!, width);
-        m.others -= width;
+        if (!widths[th.dataset.col!]) m.widths.set(th.dataset.col!, width);
+        m.rest -= width;
       });
     }
-    let room = el.clientWidth - m.others;
+    const widthOf = (key: string) => widths[key] ?? m.widths.get(key) ?? 0; // one not measured yet is tried
+    let room = fixed.reduce((left, key) => left - widthOf(key), el.clientWidth - m.rest);
     const next = optional.filter((key) => {
-      const width = m.widths.get(key) ?? 0; // one not measured yet is tried
+      const width = widthOf(key);
       if (width > room) return true;
       room -= width;
       return false;

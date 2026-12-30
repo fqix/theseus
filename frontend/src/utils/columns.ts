@@ -10,9 +10,10 @@ export interface ColumnSettings {
   shown: string[]; // of the wide ones, which otherwise are only while there is room
   labels: string[]; // a column for each, by label key
   order: string[]; // may name columns this cluster does not have; empty is the natural order
+  widths: Record<string, number>; // in pixels, of the ones the user dragged
 }
 
-export const DEFAULT_COLUMNS: ColumnSettings = { hidden: [], shown: [], labels: [], order: [] };
+export const DEFAULT_COLUMNS: ColumnSettings = { hidden: [], shown: [], labels: [], order: [], widths: {} };
 
 /** A column a list can show. */
 export interface Column {
@@ -87,6 +88,12 @@ export function moveColumn(columns: Column[], s: ColumnSettings, key: string, by
   return { ...s, order };
 }
 
+/** Sets the width of a column; null makes it automatic again. */
+export function setWidth(key: string, width: number | null, s: ColumnSettings): ColumnSettings {
+  const { [key]: _, ...widths } = s.widths;
+  return { ...s, widths: width === null ? widths : { ...widths, [key]: width } };
+}
+
 export function addLabel(label: string, s: ColumnSettings): ColumnSettings {
   if (s.labels.includes(label)) return s;
   // last, wherever the columns before it were moved
@@ -95,7 +102,7 @@ export function addLabel(label: string, s: ColumnSettings): ColumnSettings {
 
 export function removeLabel(label: string, s: ColumnSettings): ColumnSettings {
   const without = (keys: string[]) => keys.filter((k) => k !== labelKey(label));
-  return { ...s, labels: s.labels.filter((l) => l !== label), hidden: without(s.hidden), order: without(s.order) };
+  return { ...setWidth(labelKey(label), null, s), labels: s.labels.filter((l) => l !== label), hidden: without(s.hidden), order: without(s.order) };
 }
 
 const LABEL_NAME = /^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$/;
@@ -128,7 +135,8 @@ function loadAll(): Record<string, unknown> {
 export function loadColumns(resource: string): ColumnSettings {
   const s = (loadAll()[settingsKey(resource)] ?? {}) as Partial<Record<keyof ColumnSettings, unknown>>;
   const strings = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))] : []);
-  return { hidden: strings(s.hidden), shown: strings(s.shown), labels: strings(s.labels).filter(validLabelKey), order: strings(s.order) };
+  const widths = Object.fromEntries(Object.entries(s.widths ?? {}).filter(([, w]) => typeof w === "number" && w > 0));
+  return { hidden: strings(s.hidden), shown: strings(s.shown), labels: strings(s.labels).filter(validLabelKey), order: strings(s.order), widths };
 }
 
 export function saveColumns(resource: string, s: ColumnSettings) {
@@ -139,5 +147,5 @@ export function saveColumns(resource: string, s: ColumnSettings) {
 }
 
 export function isDefault(s: ColumnSettings): boolean {
-  return Object.values(s).every((keys: string[]) => keys.length === 0);
+  return Object.values(s).every((v: object) => Object.keys(v).length === 0);
 }
