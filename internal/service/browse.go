@@ -16,6 +16,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/duration"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/discovery"
@@ -432,7 +433,7 @@ func (s *BrowseService) Namespaces(ctx context.Context, connID string) ([]string
 // TableView is a resource list as the server's table columns.
 type TableView struct {
 	Columns    []string   `json:"columns"`
-	Wide       []int      `json:"wide"` // indexes of the columns that kubectl shows only with -o wide
+	Wide       []int      `json:"wide"` // indexes of the columns kubectl shows only with -o wide, and of metaColumns
 	Rows       []TableRow `json:"rows"`
 	Namespaced bool       `json:"namespaced"`
 	Kind       string     `json:"kind"`
@@ -448,8 +449,19 @@ type TableRow struct {
 
 // ExtraColumns are columns to show besides kubectl's default ones.
 type ExtraColumns struct {
-	Wide   bool     `json:"wide"`   // those of kubectl get -o wide
+	Wide   bool     `json:"wide"`   // those of kubectl get -o wide, and metaColumns
 	Labels []string `json:"labels"` // a column with the value of each label, after the others
+}
+
+// metaColumns come from the metadata of the objects, so every type has them.
+var metaColumns = []string{"Controlled By", "Labels"}
+
+func metaCells(m metav1.ObjectMeta) []string {
+	owner := "<none>"
+	if c := metav1.GetControllerOfNoCopy(&m); c != nil {
+		owner = c.Kind + "/" + c.Name
+	}
+	return []string{owner, kube.Cell(labels.FormatLabels(m.Labels), 500)}
 }
 
 // maxRows caps a table in the GUI.
@@ -506,6 +518,13 @@ func tableView(tbl *metav1.Table, r kube.Resource, keep func(metav1.ObjectMeta) 
 		view.Columns = append(view.Columns, c.Name)
 		cols = append(cols, i)
 	}
+	withMeta := extra.Wide && len(cols) > 0 // an empty table may have no columns
+	if withMeta {
+		for _, c := range metaColumns {
+			view.Wide = append(view.Wide, len(view.Columns))
+			view.Columns = append(view.Columns, c)
+		}
+	}
 	view.Columns = append(view.Columns, extra.Labels...)
 	for _, row := range tbl.Rows {
 		m := kube.RowObjectMeta(row)
@@ -517,6 +536,9 @@ func tableView(tbl *metav1.Table, r kube.Resource, keep func(metav1.ObjectMeta) 
 			if i < len(row.Cells) {
 				cells = append(cells, kube.Cell(row.Cells[i], 500))
 			}
+		}
+		if withMeta {
+			cells = append(cells, metaCells(m)...)
 		}
 		for _, l := range extra.Labels {
 			cells = append(cells, m.Labels[l])

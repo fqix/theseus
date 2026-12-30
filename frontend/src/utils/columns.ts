@@ -6,13 +6,14 @@ const COLUMNS_KEY = "theseus.columns";
 
 /** What the user changed for a resource type; columns are named by their keys. */
 export interface ColumnSettings {
-  hidden: string[]; // of the columns shown by default
-  shown: string[]; // of the wide ones, which are not
+  hidden: string[]; // never shown
+  shown: string[]; // of the wide ones, which otherwise are only while there is room
   labels: string[]; // a column for each, by label key
   order: string[]; // may name columns this cluster does not have; empty is the natural order
+  widths: Record<string, number>; // in pixels, of the ones the user dragged
 }
 
-export const DEFAULT_COLUMNS: ColumnSettings = { hidden: [], shown: [], labels: [], order: [] };
+export const DEFAULT_COLUMNS: ColumnSettings = { hidden: [], shown: [], labels: [], order: [], widths: {} };
 
 /** A column a list can show. */
 export interface Column {
@@ -66,14 +67,15 @@ export function orderColumns(columns: Column[], s: ColumnSettings): Column[] {
   return [first, ...rest.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))];
 }
 
-export function isShown(c: Column, s: ColumnSettings): boolean {
-  return c.kind === "wide" ? s.shown.includes(c.key) : !s.hidden.includes(c.key);
+/** Whether the column is a wide one the user has not chosen to show or hide. */
+export function isOptional(c: Column, s: ColumnSettings): boolean {
+  return c.kind === "wide" && !s.shown.includes(c.key) && !s.hidden.includes(c.key);
 }
 
-export function toggleColumn(c: Column, s: ColumnSettings): ColumnSettings {
-  const field = c.kind === "wide" ? "shown" : "hidden";
-  const keys = s[field];
-  return { ...s, [field]: keys.includes(c.key) ? keys.filter((k) => k !== c.key) : [...keys, c.key] };
+export function showColumn(c: Column, s: ColumnSettings, show: boolean): ColumnSettings {
+  const without = (keys: string[]) => keys.filter((k) => k !== c.key);
+  if (!show) return { ...s, shown: without(s.shown), hidden: [...without(s.hidden), c.key] };
+  return { ...s, shown: c.kind === "wide" ? [...without(s.shown), c.key] : s.shown, hidden: without(s.hidden) };
 }
 
 /** Moves a column one place among the ones there are; those of other clusters keep theirs. */
@@ -86,6 +88,12 @@ export function moveColumn(columns: Column[], s: ColumnSettings, key: string, by
   return { ...s, order };
 }
 
+/** Sets the width of a column; null makes it automatic again. */
+export function setWidth(key: string, width: number | null, s: ColumnSettings): ColumnSettings {
+  const { [key]: _, ...widths } = s.widths;
+  return { ...s, widths: width === null ? widths : { ...widths, [key]: width } };
+}
+
 export function addLabel(label: string, s: ColumnSettings): ColumnSettings {
   if (s.labels.includes(label)) return s;
   // last, wherever the columns before it were moved
@@ -94,7 +102,7 @@ export function addLabel(label: string, s: ColumnSettings): ColumnSettings {
 
 export function removeLabel(label: string, s: ColumnSettings): ColumnSettings {
   const without = (keys: string[]) => keys.filter((k) => k !== labelKey(label));
-  return { ...s, labels: s.labels.filter((l) => l !== label), hidden: without(s.hidden), order: without(s.order) };
+  return { ...setWidth(labelKey(label), null, s), labels: s.labels.filter((l) => l !== label), hidden: without(s.hidden), order: without(s.order) };
 }
 
 const LABEL_NAME = /^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$/;
@@ -127,7 +135,8 @@ function loadAll(): Record<string, unknown> {
 export function loadColumns(resource: string): ColumnSettings {
   const s = (loadAll()[settingsKey(resource)] ?? {}) as Partial<Record<keyof ColumnSettings, unknown>>;
   const strings = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))] : []);
-  return { hidden: strings(s.hidden), shown: strings(s.shown), labels: strings(s.labels).filter(validLabelKey), order: strings(s.order) };
+  const widths = Object.fromEntries(Object.entries(s.widths ?? {}).filter(([, w]) => typeof w === "number" && w > 0));
+  return { hidden: strings(s.hidden), shown: strings(s.shown), labels: strings(s.labels).filter(validLabelKey), order: strings(s.order), widths };
 }
 
 export function saveColumns(resource: string, s: ColumnSettings) {
@@ -138,5 +147,5 @@ export function saveColumns(resource: string, s: ColumnSettings) {
 }
 
 export function isDefault(s: ColumnSettings): boolean {
-  return Object.values(s).every((keys: string[]) => keys.length === 0);
+  return Object.values(s).every((v: object) => Object.keys(v).length === 0);
 }

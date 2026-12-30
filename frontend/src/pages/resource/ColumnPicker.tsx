@@ -1,21 +1,19 @@
 // Chooses the columns of a resource list: the default ones, those of
 // `kubectl get -o wide`, and one for each label the user adds.
 import { useState } from "react";
-import { ChevronDownIcon, ChevronUpIcon, Columns3Icon, LoaderCircleIcon, PlusIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, Columns3Icon, PlusIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/i18n";
-import { addLabel, DEFAULT_COLUMNS, isDefault, isShown, moveColumn, orderColumns, removeLabel, toggleColumn, validLabelKey, type Column, type ColumnSettings } from "@/utils/columns";
+import { addLabel, DEFAULT_COLUMNS, isDefault, moveColumn, orderColumns, removeLabel, showColumn, validLabelKey, type Column, type ColumnSettings } from "@/utils/columns";
 
 export function ColumnPicker(props: {
   columns: Column[]; // all there are, in the natural order
+  shown: Column[]; // those the list shows now
   settings: ColumnSettings;
-  wideKnown: boolean; // the table was loaded with the wide columns
-  loading: boolean; // or is about to be
   onChange: (s: ColumnSettings) => void;
-  onOpenChange: (open: boolean) => void;
 }) {
   const t = useT();
   const { columns, settings, onChange } = props;
@@ -23,7 +21,7 @@ export function ColumnPicker(props: {
   const [invalid, setInvalid] = useState(false);
   const ordered = orderColumns(columns, settings);
   return (
-    <Popover onOpenChange={props.onOpenChange}>
+    <Popover>
       <PopoverTrigger asChild>
         <Button variant="outline" size="xs">
           <Columns3Icon /> {t("resource.columns.button")}
@@ -34,7 +32,7 @@ export function ColumnPicker(props: {
           {ordered.map((c, i) => (
             <li key={c.key} className="flex h-7 items-center gap-1 rounded-md px-1.5 hover:bg-accent/60">
               <label className="flex min-w-0 flex-1 items-center gap-2">
-                <Checkbox checked={i === 0 || isShown(c, settings)} disabled={i === 0} onCheckedChange={() => onChange(toggleColumn(c, settings))} />
+                <Checkbox checked={props.shown.includes(c)} disabled={i === 0} onCheckedChange={(v) => onChange(showColumn(c, settings, v === true))} />
                 <span className="truncate" title={c.name}>
                   {c.name}
                 </span>
@@ -58,14 +56,8 @@ export function ColumnPicker(props: {
             </li>
           ))}
         </ul>
-        {props.loading ? (
-          <p className="flex items-center gap-1.5 px-1.5 py-1 text-xs text-muted-foreground">
-            <LoaderCircleIcon className="size-3 animate-spin" /> {t("resource.columns.loading")}
-          </p>
-        ) : (
-          // an empty list may come without any columns
-          props.wideKnown && columns.some((c) => c.kind === "server") && !columns.some((c) => c.kind === "wide") && <p className="px-1.5 py-1 text-xs text-muted-foreground">{t("resource.columns.noWide")}</p>
-        )}
+        {/* an empty list may come without any columns */}
+        {columns.some((c) => c.kind === "server") && <p className="px-1.5 py-1 text-xs text-muted-foreground">{columns.some((c) => c.kind === "wide") ? t("resource.columns.wideHint") : t("resource.columns.noWide")}</p>}
         <form
           className="mt-1.5 flex items-center gap-1.5 border-t border-border/75 pt-2"
           onSubmit={(e) => {
