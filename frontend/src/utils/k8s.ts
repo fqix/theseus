@@ -28,14 +28,6 @@ export const TONE_TEXT: Record<Tone, string> = {
   muted: "text-muted-foreground",
 };
 
-export const TONE_VAR: Record<Tone, string> = {
-  success: "var(--success)",
-  warning: "var(--warning)",
-  error: "var(--destructive)",
-  info: "var(--info)",
-  muted: "var(--muted-foreground)",
-};
-
 /** Colors a "have/want" cell: green when complete, amber otherwise. */
 function ratioTone(cell: string): Tone | null {
   const m = /^(\d+)\/(\d+)$/.exec(cell.trim());
@@ -55,7 +47,8 @@ export function cellTone(column: string, cell: string): Tone | null {
     case "Completions":
       return ratioTone(cell) ?? (/^(true|false)$/i.test(cell) ? statusTone(cell) : null);
     case "Restarts":
-      return /^0\b/.test(cell) ? null : /^\d/.test(cell) ? "warning" : null;
+      // "3 (2m ago)": a restart days ago is no reason to look at the pod now; old clusters do not say when
+      return /^[1-9]\d*( \((?!.*[dy])|$)/.test(cell) ? "warning" : null;
     default:
       return null;
   }

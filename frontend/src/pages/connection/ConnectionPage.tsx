@@ -1,7 +1,7 @@
 // Detail view of the selected connection: settings summary and connection test.
 import { BotIcon, PencilIcon, PlugIcon, PlugZapIcon, RefreshCwIcon, Trash2Icon, UnplugIcon } from "lucide-react";
 import type { ConnectionView } from "@/api";
-import { ModeIcon, Notice, ProgressSteps, RetryIn, StatusDot } from "@/components/common";
+import { ModeIcon, Notice, ProductionBadge, ProgressSteps, RetryIn, StatusDot } from "@/components/common";
 import { SavedForwardsCard } from "@/components/layout/PortForwards";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { connLabel, describeTarget, isReadOnly, withoutPassword } from "@/utils/
 function Row(props: { label: string; value?: React.ReactNode }) {
   if (props.value === undefined || props.value === "" || props.value === null) return null;
   return (
-    <div className="grid grid-cols-[170px_1fr] gap-3 px-4 py-2.5 text-[13px] transition-colors hover:bg-muted/25">
+    <div className="grid grid-cols-[170px_1fr] gap-3 py-2 text-[13px]">
       <span className="text-muted-foreground">{props.label}</span>
       <span className="selectable min-w-0 break-words">{props.value}</span>
     </div>
@@ -39,19 +39,17 @@ export function ConnectionPage(props: {
   const connecting = props.status?.state === "connecting";
   const auth = c.cluster?.auth.type as AuthType | undefined;
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-5 px-8 py-8">
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-7 px-8 py-8">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary ring-1 ring-primary/25">
-          <ModeIcon mode={c.mode} className="size-5 text-current" />
-        </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate font-display text-xl font-semibold tracking-tight">{connLabel(c)}</h1>
+            <ModeIcon mode={c.mode} className="size-5 shrink-0" />
+            <h1 className="ship-name truncate font-display text-[23px]">{connLabel(c)}</h1>
             <StatusDot status={props.status?.state} />
-            {c.production && <Badge variant="destructive">{t("connection.page.production")}</Badge>}
+            {c.production && <ProductionBadge>{t("connection.page.production")}</ProductionBadge>}
             {!c.production && isReadOnly(c) && <Badge variant="secondary">{t("common.readOnly")}</Badge>}
             {c.exposed_to_mcp && (
-              <Badge variant="success">
+              <Badge variant="secondary">
                 <BotIcon /> MCP
               </Badge>
             )}
@@ -115,7 +113,7 @@ export function ConnectionPage(props: {
         </Card>
       )}
 
-      <Card className="overflow-hidden">
+      <Card>
         <CardHeader>{t("connection.page.title")}</CardHeader>
         <CardContent className="divide-y divide-border/65 p-0">
           {c.alias && <Row label={t("connection.page.name")} value={c.name} />}

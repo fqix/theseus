@@ -4,18 +4,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-[13px] font-medium transition-all duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_1px_2px_rgb(0_0_0/0.14),inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-primary/92 active:translate-y-[0.5px]",
+          "bg-primary text-primary-foreground hover:bg-primary/90 active:translate-y-[0.5px]",
         destructive:
-          "bg-destructive text-white shadow-[0_1px_2px_rgb(0_0_0/0.14),inset_0_1px_0_rgb(255_255_255/0.16)] hover:bg-destructive/90 active:translate-y-[0.5px]",
+          "bg-destructive text-white hover:bg-destructive/90 active:translate-y-[0.5px]",
         outline:
-          "border border-border/90 bg-background/70 shadow-2xs hover:border-border hover:bg-accent/70 hover:text-accent-foreground",
+          "border border-border/90 bg-background/70 hover:border-input hover:bg-accent/70 hover:text-accent-foreground",
         secondary:
-          "bg-secondary/90 text-secondary-foreground shadow-2xs hover:bg-secondary",
+          "bg-secondary/90 text-secondary-foreground hover:bg-secondary",
         ghost: "hover:bg-accent/80 hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },

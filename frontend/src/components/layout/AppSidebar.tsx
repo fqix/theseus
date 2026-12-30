@@ -19,6 +19,7 @@ import {
   FolderPlusIcon,
   HeartPulseIcon,
   LoaderCircleIcon,
+  LockIcon,
   LogInIcon,
   MoonIcon,
   PanelLeftCloseIcon,
@@ -37,9 +38,8 @@ import {
   XIcon,
 } from "lucide-react";
 import type { ConnectionView, Environment, PluginPage, ResourceType } from "@/api";
-import { ModeIcon, RetryIn, StatusDot } from "@/components/common";
+import { ModeIcon, ProductionBadge, RetryIn, StatusDot } from "@/components/common";
 import { Logo } from "@/components/common/Logo";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -375,10 +375,8 @@ export function AppSidebar(props: {
       >
         {!isMac && (
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/14 text-primary ring-1 ring-primary/25">
-              <Logo className="size-3.5" />
-            </span>
-            <span className="truncate text-[13px] font-semibold tracking-tight">Theseus</span>
+            <Logo className="size-5 shrink-0 text-primary" />
+            <span className="ship-name truncate text-[14px]">Theseus</span>
           </div>
         )}
         <div className="flex-1" />
@@ -412,9 +410,7 @@ export function AppSidebar(props: {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent">
-              <span className="flex size-5 items-center justify-center rounded-full bg-primary/14 text-primary">
-                <PlusIcon className="size-3.5" />
-              </span>
+              <PlusIcon className="size-4 text-primary" />
               {t("shell.toolbar.newConnection")}
             </button>
           </DropdownMenuTrigger>
@@ -495,12 +491,10 @@ export function AppSidebar(props: {
                               envDot(settings, env),
                             )}
                           />
-                          <span className="truncate text-[11px] font-semibold tracking-wide uppercase">{env}</span>
+                          <span className="truncate text-xs font-semibold">{env}</span>
                           <span className="ml-0.5 text-[10px] font-normal text-muted-foreground/70 tabular-nums">{items.length}</span>
                           {settings?.production && (
-                            <Badge variant="destructive" className="px-1 py-0 text-[10px] leading-4">
-                              {t("shell.sidebar.prod")}
-                            </Badge>
+                            <ProductionBadge small />
                           )}
                         </button>
                         {items.length > 0 && (
@@ -570,7 +564,7 @@ export function AppSidebar(props: {
                                 className={cn(
                                   "group flex h-7.5 cursor-default items-center gap-1.5 rounded-lg pr-2 pl-2 text-[13px] transition-all",
                                   isConnPageActive
-                                    ? "bg-primary/12 font-medium text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--primary)_22%,transparent)]"
+                                    ? "bg-primary/12 font-medium text-foreground"
                                     : isSelected
                                       ? "bg-sidebar-accent/85 font-medium text-foreground"
                                       : "text-sidebar-foreground/90 hover:bg-sidebar-accent/65 hover:text-foreground",
@@ -596,9 +590,7 @@ export function AppSidebar(props: {
                                   {connLabel(c)}
                                 </span>
                                 {c.production && (
-                                  <Badge variant="destructive" className="px-1 py-0 text-[10px] leading-4">
-                                    {t("shell.sidebar.prod")}
-                                  </Badge>
+                                  <ProductionBadge small lockOnly={settings?.production} />
                                 )}
                                 <div className="flex-1" />
                                 <StatusDot status={props.statuses[c.id]?.state} />
@@ -654,7 +646,7 @@ export function AppSidebar(props: {
             {exposedCount > 0 ? t("shell.sidebar.mcpExposed", { count: exposedCount }) : t("shell.sidebar.mcpOff")}
           </span>
           {exposedCount > 0 && (
-            <span className="size-1.5 shrink-0 rounded-full bg-success shadow-[0_0_5px_var(--success)]" />
+            <span className="size-1.5 shrink-0 rounded-full bg-success" />
           )}
         </button>
         <div className="flex-1" />
@@ -743,26 +735,27 @@ function FocusedCluster(props: {
             title={t("shell.sidebar.switch")}
             className={cn(
               "flex w-full items-center gap-2 rounded-lg border bg-background/65 px-2.5 py-1.5 text-left transition-colors hover:bg-background",
-              conn.production ? "border-destructive/45" : "border-sidebar-border/90",
+              conn.production ? "border-foreground/70" : "border-sidebar-border",
             )}
           >
             <ModeIcon mode={conn.mode} className="size-4 shrink-0 text-primary" />
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5">
-                <span className="truncate text-[13px] font-medium" title={conn.alias ? `${conn.alias} (${conn.name})` : conn.name}>
-                  {connLabel(conn)}
-                </span>
-                {conn.production && (
-                  <Badge variant="destructive" className="px-1 py-0 text-[10px] leading-4">
-                    {t("shell.sidebar.prod")}
-                  </Badge>
-                )}
+              <span className="ship-name block truncate text-[14px]" title={conn.alias ? `${conn.alias} (${conn.name})` : conn.name}>
+                {connLabel(conn)}
               </span>
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span className={cn("size-1.5 shrink-0 rounded-full", envDot(findEnv(props.environments, env), env))} />
                 <span className="truncate">{env}</span>
-                {readOnly && <span className="shrink-0">· {t("shell.sidebar.readOnly")}</span>}
-                {!state && <span className="shrink-0">· {t("shell.sidebar.notConnected")}</span>}
+                {conn.production ? (
+                  <ProductionBadge small>{t("shell.sidebar.prodReadOnly")}</ProductionBadge>
+                ) : (
+                  readOnly && (
+                    <span className="flex shrink-0 items-center gap-0.5 font-medium text-foreground">
+                      <LockIcon className="size-2.5" /> {t("shell.sidebar.readOnly")}
+                    </span>
+                  )
+                )}
+                {!state && <span className="shrink-0">{t("shell.sidebar.notConnected")}</span>}
               </span>
             </span>
             <StatusDot status={props.statuses[conn.id]?.state} />
@@ -849,11 +842,9 @@ function ClusterSwitcher(props: {
               <span className={cn("size-1.5 shrink-0 rounded-full", envDot(findEnv(props.environments, envOf(c)), envOf(c)))} />
               <span className="truncate">{connLabel(c)}</span>
               {c.production && (
-                <Badge variant="destructive" className="px-1 py-0 text-[10px] leading-4">
-                  {t("shell.sidebar.prod")}
-                </Badge>
+                <ProductionBadge small />
               )}
-              <span className="ml-auto truncate pl-2 text-[11px] font-normal text-muted-foreground">{envOf(c)}</span>
+              <span className="ml-auto shrink-[9] truncate pl-2 text-[11px] font-normal text-muted-foreground">{envOf(c)}</span>
               <StatusDot status={props.statuses[c.id]?.state} />
             </button>
           ))}

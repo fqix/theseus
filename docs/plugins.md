@@ -116,7 +116,7 @@ JSON-RPC 2.0，走插件的 stdin / stdout，每行一条消息。stdout 只能�
 | `markdown` | `text`：只支持标题、列表、代码块、粗体、斜体、行内代码和 http(s) 链接，不渲染 HTML |
 | `chart` | `title`、`unit`、`points: [[unix 秒, 值], ...]` |
 
-`rows` 的值和 `table` 的单元格可以是文字，也可以是带颜色的 `{text, tone}`（显示成标签，不折行，适合短的状态词）。
+`rows` 的值和 `table` 的单元格可以是文字，也可以是 `{text, tone}`（warning 和 error 带标记和颜色，其余是普通文字；不折行，适合短的状态词）。
 
 ### 5.4 生命周期
 

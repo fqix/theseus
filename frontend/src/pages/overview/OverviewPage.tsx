@@ -1,20 +1,23 @@
-// Cluster (or namespace) overview: node health, CPU and memory requests (and
-// live usage, with metrics-server) against what nodes can allocate, workloads by status and recent warnings.
+// Cluster (or namespace) overview: the workloads with their pods as planks,
+// those with trouble first; node health, CPU and memory requests (and live
+// usage, with metrics-server) against what nodes can allocate, recent warnings.
 // It reloads every 30 seconds while open; objects open in the details drawer.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { LoaderCircleIcon, RefreshCwIcon, ServerIcon } from "lucide-react";
-import { Cell, Pie, PieChart, PolarAngleAxis, RadialBar, RadialBarChart } from "recharts";
-import { BrowseService, errorMessage, type ConnectionView, type Overview, type Usage, type WorkloadStats } from "@/api";
-import { Notice } from "@/components/common";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
+import { BrowseService, errorMessage, type ConnectionView, type Overview, type Usage, type WorkloadPlanks, type WorkloadStats } from "@/api";
+import { Notice, ReadOnlyTag, StatusText } from "@/components/common";
+import { byTrouble, needsLook, PlankLegend, PlankNote, Planks, plankStatus, type PlankStatus } from "@/components/common/Planks";
+import { PageSection, TableSection } from "@/components/common/PageSection";
 import { NamespacePicker } from "@/components/common/NamespacePicker";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
-import { useT } from "@/i18n";
+import { t, useT } from "@/i18n";
 import { GPUTotals } from "@/pages/gpu/GPUTotals";
 import { ObjectDrawer } from "@/pages/object/ObjectDrawer";
 import { MetricsCharts } from "@/pages/object/details/MetricsCharts";
 import { cn } from "@/utils";
-import { formatBytes, formatCores, TONE_TEXT, TONE_VAR, type ObjectTarget, type Tone } from "@/utils/k8s";
+import { formatBytes, formatCores, type ObjectTarget, type Tone } from "@/utils/k8s";
+import { resourceIconOf } from "@/utils/resourceIcons";
 import { forgetMissingNamespaces, useNamespace } from "@/utils/namespaces";
 
 const REFRESH_MS = 30_000;
@@ -83,11 +86,12 @@ export function OverviewPage(props: { conn: ConnectionView; onOpenList: (resourc
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 bg-muted/20 px-4 py-2">
-        <span className="text-[13.5px] font-semibold tracking-tight">{t("overview.title")}</span>
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border/75 px-5 py-2">
+        <span className="text-[13.5px] font-semibold">{t("overview.title")}</span>
+        <ReadOnlyTag conn={conn} />
         <NamespacePicker single all={namespaces} selected={namespace ? [namespace] : []} onChange={(ns) => setNamespace(ns[0] ?? "")} />
         <div className="flex-1" />
-        <span className="rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground">{t("overview.refreshes")}</span>
+        <span className="text-xs text-muted-foreground">{t("overview.refreshes")}</span>
         <Tip label={t("common.reload")}>
           <Button variant="ghost" size="icon-sm" aria-label={t("common.reload")} onClick={() => void load()}>
             {loading ? <LoaderCircleIcon className="animate-spin text-primary" /> : <RefreshCwIcon />}
@@ -95,7 +99,7 @@ export function OverviewPage(props: { conn: ConnectionView; onOpenList: (resourc
         </Tip>
       </div>
       <div className="relative flex min-h-0 flex-1">
-        <div className="h-full min-w-0 flex-1 overflow-y-auto p-4">
+        <div className="h-full min-w-0 flex-1 overflow-y-auto px-5 py-4">
           {error && <Notice kind="error" className="mb-3">{error}</Notice>}
           {!shownNS && !error && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -103,34 +107,40 @@ export function OverviewPage(props: { conn: ConnectionView; onOpenList: (resourc
             </div>
           )}
           {shownNS && (
-            <div className="@container flex flex-col gap-4">
+            <div className="@container flex flex-col gap-5">
               {(shownNS.errors ?? []).map((e) => (
                 <Notice key={e} kind="warning">
                   {t("overview.couldNotLoad", { what: e })}
                 </Notice>
               ))}
               {shownNS.truncated && <Notice kind="info">{t("overview.truncated")}</Notice>}
+              <h1 className="ship-name font-display text-[21px] leading-7 text-balance">{headline(shownNS.planks, shownNS.nodes ? shownNS.nodes.total - shownNS.nodes.ready : 0)}</h1>
               {/* by the width of the page, not the window: the sidebar and the chat take their share */}
-              <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @min-[69rem]:grid-cols-3">
-                <NodesCard ov={shownNS} onOpen={() => props.onOpenList("nodes", "nodes")} />
-                <UsageCard title="CPU" usage={shownNS.cpu} live={shownNS.metrics} format={(v) => (v >= 1 ? t("overview.cores", { value: formatCores(v) }) : formatCores(v))} />
-                <UsageCard title={t("overview.memory")} usage={shownNS.memory} live={shownNS.metrics} format={formatBytes} />
+              <div className="grid grid-cols-1 gap-x-9 gap-y-7 @min-[64rem]:grid-cols-[minmax(0,1fr)_272px]">
+                <Workloads list={shownNS.planks} showNS={!shownNS.namespace} onOpen={(t) => setDrawer([t])} />
+                <div className="grid content-start gap-x-10 gap-y-5 @3xl:grid-cols-2 @min-[64rem]:grid-cols-1">
+                  <div className="flex flex-col gap-4">
+                    <Nodes ov={shownNS} onOpen={() => props.onOpenList("nodes", "nodes")} />
+                    <Gauge title="CPU" usage={shownNS.cpu} live={shownNS.metrics} format={(v) => (v >= 1 ? t("overview.cores", { value: formatCores(v) }) : formatCores(v))} />
+                    <Gauge title={t("overview.memory")} usage={shownNS.memory} live={shownNS.metrics} format={formatBytes} />
+                    {(shownNS.gpus ?? []).length > 0 && (
+                      <div>
+                        <button className="mb-2 rounded-sm text-[13px] font-semibold hover:text-primary" onClick={props.onOpenGPUs}>
+                          {t("gpu.title")}
+                        </button>
+                        <GPUTotals totals={shownNS.gpus ?? []} />
+                      </div>
+                    )}
+                  </div>
+                  <Kinds list={shownNS.workloads ?? []} onOpen={(w) => props.onOpenList(w.resource, w.resource.split(".")[0])} />
+                </div>
               </div>
-              {(shownNS.gpus ?? []).length > 0 && (
-                <Card title={t("gpu.title")} onTitle={props.onOpenGPUs}>
-                  <GPUTotals totals={shownNS.gpus ?? []} />
-                </Card>
-              )}
-              <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @min-[69rem]:grid-cols-4">
-                {(shownNS.workloads ?? []).map((w) => (
-                  <WorkloadCard key={w.kind} w={w} onOpen={() => props.onOpenList(w.resource, w.resource.split(".")[0])} />
-                ))}
-              </div>
-              <Card title={shownNS.namespace ? t("overview.namespaceMetrics", { namespace: shownNS.namespace }) : t("overview.clusterMetrics")}>
+              <PageSection title={shownNS.namespace ? t("overview.namespaceMetrics", { namespace: shownNS.namespace }) : t("overview.clusterMetrics")}>
                 <MetricsCharts
+                  row
                   request={{ conn_id: conn.id, kind: shownNS.namespace ? "namespace" : "cluster", namespace: shownNS.namespace, name: "", pods: [] }}
                 />
-              </Card>
+              </PageSection>
               <Warnings ov={shownNS} onOpen={(t) => setDrawer([t])} />
             </div>
           )}
@@ -141,190 +151,187 @@ export function OverviewPage(props: { conn: ConnectionView; onOpenList: (resourc
   );
 }
 
-export function Card(props: { title: string; children: ReactNode; aside?: ReactNode; onTitle?: () => void; className?: string }) {
+/** How the cluster does, in one sentence. */
+function headline(list: WorkloadPlanks[] | null, notReady: number): string {
+  if (!list) return notReady > 0 ? t("overview.headline.nodes", { count: notReady }) : t("overview.title");
+  if (list.length === 0) return t("overview.headline.none");
+  const count = (s: PlankStatus) => list.filter((w) => plankStatus(w) === s).length;
+  const [trouble, rolling, starting, steady] = [count("trouble"), count("rolling"), count("starting"), count("steady")];
+  if (trouble + rolling + starting + notReady === 0) return steady > 0 ? t("overview.headline.allSteady", { count: steady }) : t("overview.headline.allZero");
+  return [
+    ...(notReady > 0 ? [t("overview.headline.nodes", { count: notReady })] : []),
+    ...(trouble > 0 ? [t("overview.headline.trouble", { count: trouble })] : []),
+    ...(rolling > 0 ? [t("overview.headline.rolling", { count: rolling })] : []),
+    ...(starting > 0 ? [t("overview.headline.starting", { count: starting })] : []),
+    ...(steady > 0 ? [t("overview.headline.steady", { count: steady })] : []),
+  ].join(t("planks.separator"));
+}
+
+// until the user asks for all: the workloads that are well, and those to look at (when a node fails, say)
+const STEADY_SHOWN = 6;
+const ATTENTION_SHOWN = 40;
+
+/** Every workload with its pods, those to look at first. */
+function Workloads(props: { list: WorkloadPlanks[] | null; showNS: boolean; onOpen: (t: ObjectTarget) => void }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  if (!props.list) return <p className="text-[13px] text-muted-foreground">{t("overview.noPlanks")}</p>;
+  const sorted = byTrouble(props.list);
+  const calm = sorted.findIndex((w) => !needsLook(w));
+  const attention = calm < 0 ? sorted.length : calm;
+  const shown = all ? sorted : sorted.slice(0, attention > ATTENTION_SHOWN ? ATTENTION_SHOWN : attention + STEADY_SHOWN);
   return (
-    <div className={cn("rounded-xl border border-border/85 bg-card p-4 shadow-2xs transition-colors hover:border-border", props.className)}>
-      <div className="mb-3 flex items-center gap-2">
-        {props.onTitle ? (
-          <button className="text-[13px] font-semibold tracking-tight transition-colors hover:text-primary" onClick={props.onTitle}>
-            {props.title}
-          </button>
-        ) : (
-          <span className="text-[13px] font-semibold tracking-tight">{props.title}</span>
-        )}
-        <div className="flex-1" />
-        {props.aside}
-      </div>
-      {props.children}
+    <div className="min-w-0">
+      {sorted.length > 0 && <PlankLegend className="mb-3" />}
+      <table className="w-full text-[13px]">
+        <thead className="sr-only">
+          <tr>
+            <th>{t("overview.workload")}</th>
+            {props.showNS && <th>{t("common.namespace")}</th>}
+            <th>Pods</th>
+            <th>Ready</th>
+            <th>{t("common.message")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((w, i) => {
+            const Icon = resourceIconOf(w.resource);
+            return (
+              <tr
+                key={`${w.kind}/${w.namespace}/${w.name}`}
+                data-keeps-drawer
+                className={cn("cursor-default border-t border-border/70 transition-colors hover:bg-muted", i === attention && attention > 0 && "border-foreground/45")}
+                onClick={() => props.onOpen({ resource: w.resource, kind: w.kind, namespace: w.namespace, name: w.name })}
+              >
+                <td className="py-1.5 pr-4 pl-1 whitespace-nowrap">
+                  <span className="flex items-center gap-2">
+                    <span title={w.kind} className="shrink-0">
+                      <Icon className="size-3.5 text-muted-foreground" aria-label={w.kind} />
+                    </span>
+                    {/* the click reaches the row; the button makes it work from the keyboard */}
+                    <button type="button" title={w.name} className={cn("max-w-[190px] truncate rounded-sm", needsLook(w) ? "font-semibold" : "font-medium")}>
+                      {w.name}
+                    </button>
+                  </span>
+                </td>
+                {props.showNS && (
+                  <td className="py-1.5 pr-5 text-muted-foreground">
+                    <span className="block max-w-[116px] truncate" title={w.namespace}>
+                      {w.namespace}
+                    </span>
+                  </td>
+                )}
+                <td className="py-1.5 pr-4 whitespace-nowrap">
+                  <Planks w={w} max={16} />
+                </td>
+                <td className="py-1.5 pr-5 text-right whitespace-nowrap tabular-nums">
+                  {w.ready}/{w.desired}
+                </td>
+                <td className="w-full py-1.5 pr-1">
+                  <PlankNote w={w} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {sorted.length > shown.length && (
+        <Button variant="link" size="xs" className="mt-1 px-1" onClick={() => setAll(true)}>
+          {t("overview.showAll", { count: sorted.length })}
+        </Button>
+      )}
     </div>
   );
 }
 
-export function TableCard(props: { title: string; note?: string; head: string[]; rows: ReactNode[][] }) {
-  return (
-    <Card title={props.title} className="p-0 [&>div:first-child]:px-4 [&>div:first-child]:pt-4">
-      <div className="overflow-x-auto">
-        <table className="w-full text-[13px]">
-          <thead className="bg-muted/35 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            <tr>
-              {props.head.map((h) => (
-                <th key={h} className="px-3 py-2 font-semibold whitespace-nowrap first:pl-4">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {props.rows.map((r, i) => (
-              <tr key={i} className="border-t border-border/55 align-top transition-colors hover:bg-primary/[0.04] dark:hover:bg-white/[0.03]">
-                {r.map((c, j) => (
-                  <td key={j} className="px-3 py-2 tabular-nums first:pl-4">
-                    {c}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {props.note && <p className="px-4 pt-2 pb-3 text-xs text-muted-foreground">{props.note}</p>}
-    </Card>
-  );
-}
-
-// a row of its own above CPU and memory while three cards do not fit
-const NODES_SPAN = "@3xl:col-span-2 @min-[69rem]:col-span-1";
-
-function NodesCard({ ov, onOpen }: { ov: Overview; onOpen: () => void }) {
+function Nodes({ ov, onOpen }: { ov: Overview; onOpen: () => void }) {
   const t = useT();
   const n = ov.nodes;
-  if (!n) {
-    return (
-      <Card title="Nodes" className={NODES_SPAN}>
-        <p className="text-sm text-muted-foreground">{ov.namespace ? t("overview.nodes.totalsForAll") : t("overview.nodes.cannotList")}</p>
-      </Card>
-    );
-  }
+  if (!n) return <p className="text-xs text-muted-foreground">{ov.namespace ? t("overview.nodes.totalsForAll") : t("overview.nodes.cannotList")}</p>;
   const notReady = n.total - n.ready;
   return (
-    <Card title="Nodes" className={NODES_SPAN} onTitle={onOpen} aside={<ServerIcon className="size-4 text-muted-foreground" />}>
-      <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-semibold tabular-nums">{n.ready}</span>
-        <span className="text-muted-foreground">{t("overview.nodes.ready", { total: n.total })}</span>
-      </div>
-      <div className="mt-2 flex flex-col gap-0.5 text-sm">
-        {notReady > 0 && <span className="text-destructive">{t("overview.nodes.notReady", { count: notReady })}</span>}
-        {n.unschedulable > 0 && <span className="text-warning">{t("overview.nodes.cordoned", { count: n.unschedulable })}</span>}
-        {notReady === 0 && n.unschedulable === 0 && <span className="text-success">{t("overview.nodes.healthy")}</span>}
-      </div>
-    </Card>
+    <div className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+      <button className="rounded-sm font-semibold hover:text-primary" onClick={onOpen}>
+        Nodes
+      </button>
+      <span className="ml-auto tabular-nums">{t("overview.nodes.readyOf", { ready: n.ready, total: n.total })}</span>
+      {notReady > 0 && <StatusText tone="error">{t("overview.nodes.notReady", { count: notReady })}</StatusText>}
+      {n.unschedulable > 0 && <StatusText tone="warning">{t("overview.nodes.cordoned", { count: n.unschedulable })}</StatusText>}
+    </div>
   );
 }
 
-function UsageCard({ title, usage, live, format }: { title: string; usage: Usage; live: boolean; format: (v: number) => string }) {
+/** Usage as a bar, with the requests and limits as load lines across it. */
+function Gauge({ title, usage, live, format }: { title: string; usage: Usage; live: boolean; format: (v: number) => string }) {
   const t = useT();
   const base = usage.allocatable;
   const pct = (v: number) => (base > 0 ? Math.round((v / base) * 100) : 0);
-  // rings from the inside out (recharts stacks them in data order): usage, requests, limits
-  const data = [
-    ...(live ? [{ name: "Usage", value: Math.min(pct(usage.usage), 100), fill: "var(--success)" }] : []),
-    { name: "Requests", value: Math.min(pct(usage.requests), 100), fill: "var(--info)" },
-    { name: "Limits", value: Math.min(pct(usage.limits), 100), fill: pct(usage.limits) > 100 ? "var(--warning)" : "var(--muted-foreground)" },
-  ];
-  const headline = live ? { value: pct(usage.usage), label: t("overview.usage.used") } : { value: pct(usage.requests), label: t("overview.usage.requested") };
+  const over = pct(usage.limits) > 100;
+  const line = (v: number, className: string) => <span className={cn("absolute -top-[3px] h-[14px] w-[2px] -translate-x-1/2", className)} style={{ left: `${Math.min(pct(v), 100)}%` }} />;
+  const share = (v: number) => base > 0 && <span className="text-muted-foreground"> {pct(v)}%</span>;
   return (
-    <Card title={title}>
-      <div className="flex items-center gap-4">
-        {base > 0 && (
-          <div className="relative size-28 shrink-0">
-            <RadialBarChart width={112} height={112} innerRadius={live ? 24 : 30} outerRadius={54} barSize={live ? 7 : 9} data={data} startAngle={90} endAngle={-270}>
-              <PolarAngleAxis type="number" domain={[0, 100]} tick={false} axisLine={false} />
-              <RadialBar dataKey="value" background={{ fill: "var(--muted)" }} cornerRadius={5} isAnimationActive={false} />
-            </RadialBarChart>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-lg font-semibold tabular-nums">{headline.value}%</span>
-              <span className="text-[10px] text-muted-foreground">{headline.label}</span>
-            </div>
+    <div className="text-[13px]">
+      <div className="flex items-baseline gap-2">
+        <span className="font-semibold">{title}</span>
+        <span className="ml-auto tabular-nums" title={live ? undefined : t("overview.usage.notLive")}>
+          {!live ? (base > 0 ? t("overview.usage.allocatable", { total: format(base) }) : t("overview.usage.notLiveShort")) : base > 0 ? t("overview.usage.usedOf", { used: format(usage.usage), total: format(base) }) : t("overview.usage.usedOnly", { used: format(usage.usage) })}
+        </span>
+      </div>
+      {base > 0 && (
+        <div className="relative my-2 h-2 rounded-[2px] bg-secondary">
+          {live && <span className="absolute inset-y-0 left-0 rounded-[2px] bg-muted-foreground" style={{ width: `${Math.min(pct(usage.usage), 100)}%` }} />}
+          {line(usage.requests, "bg-foreground")}
+          {line(usage.limits, over ? "bg-warning" : "bg-foreground/45")}
+        </div>
+      )}
+      <dl className="flex flex-wrap gap-x-4 text-xs tabular-nums">
+        <div className="flex items-center gap-1.5">
+          <span className="h-3 w-[2px] bg-foreground" />
+          <dt className="text-muted-foreground">{t("overview.usage.requests")}</dt>
+          <dd>{format(usage.requests)}{share(usage.requests)}</dd>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className={cn("h-3 w-[2px]", over ? "bg-warning" : "bg-foreground/45")} />
+          <dt className="text-muted-foreground">{t("overview.usage.limits")}</dt>
+          <dd className={cn(over && "font-semibold text-warning")}>{format(usage.limits)}{share(usage.limits)}</dd>
+        </div>
+        {base > 0 && usage.capacity !== base && (
+          <div className="flex gap-1.5">
+            <dt className="text-muted-foreground">{t("overview.usage.capacity")}</dt>
+            <dd>{format(usage.capacity)}</dd>
           </div>
         )}
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-          {live && (
-            <>
-              <dt className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="size-2 rounded-full bg-success" /> {t("overview.usage.usage")}
-              </dt>
-              <dd className="whitespace-nowrap tabular-nums">
-                {format(usage.usage)}
-                {base > 0 && <span className="text-muted-foreground"> ({pct(usage.usage)}%)</span>}
-              </dd>
-            </>
-          )}
-          <dt className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="size-2 rounded-full bg-info" /> {t("overview.usage.requests")}
-          </dt>
-          <dd className="whitespace-nowrap tabular-nums">
-            {format(usage.requests)}
-            {base > 0 && <span className="text-muted-foreground"> ({pct(usage.requests)}%)</span>}
-          </dd>
-          <dt className="flex items-center gap-1.5 text-muted-foreground">
-            <span className={cn("size-2 rounded-full", pct(usage.limits) > 100 ? "bg-warning" : "bg-muted-foreground")} /> {t("overview.usage.limits")}
-          </dt>
-          <dd className={cn("whitespace-nowrap tabular-nums", pct(usage.limits) > 100 && "text-warning")}>
-            {format(usage.limits)}
-            {base > 0 && <span className="text-muted-foreground"> ({pct(usage.limits)}%)</span>}
-          </dd>
-          {base > 0 && (
-            <>
-              <dt className="text-muted-foreground">{t("overview.usage.allocatable")}</dt>
-              <dd className="whitespace-nowrap tabular-nums">{format(usage.allocatable)}</dd>
-              <dt className="text-muted-foreground">{t("overview.usage.capacity")}</dt>
-              <dd className="whitespace-nowrap tabular-nums">{format(usage.capacity)}</dd>
-            </>
-          )}
-        </dl>
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">{live ? t("overview.usage.live") : t("overview.usage.notLive")}</p>
-    </Card>
+      </dl>
+    </div>
   );
 }
 
-function WorkloadCard({ w, onOpen }: { w: WorkloadStats; onOpen: () => void }) {
-  const statuses = w.statuses ?? [];
-  const data = statuses.filter((s) => s.count > 0).map((s) => ({ name: s.status, value: s.count, fill: TONE_VAR[STATUS_TONE[s.status] ?? "muted"] }));
+/** How many objects there are of each kind, and in which statuses. */
+function Kinds({ list, onOpen }: { list: WorkloadStats[]; onOpen: (w: WorkloadStats) => void }) {
   return (
-    <Card title={plural(w.kind)} onTitle={onOpen}>
-      {w.error ? (
-        <p className="text-sm break-words text-muted-foreground" title={w.error}>
-          {w.error.length > 140 ? w.error.slice(0, 140) + "…" : w.error}
-        </p>
-      ) : (
-        <div className="flex items-center gap-4">
-          <div className="relative size-24 shrink-0">
-            <PieChart width={96} height={96}>
-              {data.length > 0 ? (
-                <Pie data={data} dataKey="value" innerRadius={30} outerRadius={46} paddingAngle={data.length > 1 ? 2 : 0} stroke="none" isAnimationActive={false}>
-                  {data.map((d) => (
-                    <Cell key={d.name} fill={d.fill} />
+    <dl className="grid grid-cols-[auto_auto_1fr] gap-x-3 text-[13px] leading-6">
+      {list.map((w) => (
+        <div key={w.kind} className="contents">
+          <dt>
+            <button className="rounded-sm font-medium hover:text-primary" onClick={() => onOpen(w)}>
+              {plural(w.kind)}
+            </button>
+          </dt>
+          <dd className="text-right tabular-nums">{w.error ? "-" : w.total}</dd>
+          <dd className="flex flex-wrap gap-x-3 text-muted-foreground" title={w.error}>
+            {w.error
+              ? w.error.slice(0, 80)
+              : (w.statuses ?? [])
+                  .filter((s) => s.count > 0)
+                  .map((s) => (
+                    <span key={s.status} className={cn("whitespace-nowrap tabular-nums", STATUS_TONE[s.status] === "error" && "font-semibold text-destructive")}>
+                      {s.count} {s.status}
+                    </span>
                   ))}
-                </Pie>
-              ) : (
-                <Pie data={[{ value: 1 }]} dataKey="value" innerRadius={30} outerRadius={46} stroke="none" fill="var(--muted)" isAnimationActive={false} />
-              )}
-            </PieChart>
-            <div className="absolute inset-0 flex items-center justify-center text-lg font-semibold tabular-nums">{w.total}</div>
-          </div>
-          <ul className="flex flex-col gap-0.5 text-sm">
-            {statuses.map((s) => (
-              <li key={s.status} className={cn("flex items-center gap-1.5", s.count === 0 && "text-muted-foreground/60")}>
-                <span className="size-2 rounded-full" style={{ background: s.count ? TONE_VAR[STATUS_TONE[s.status] ?? "muted"] : "var(--muted)" }} />
-                <span>{s.status}</span>
-                <span className="ml-1 tabular-nums">{s.count}</span>
-              </li>
-            ))}
-          </ul>
+          </dd>
         </div>
-      )}
-    </Card>
+      ))}
+    </dl>
   );
 }
 
@@ -335,55 +342,40 @@ function plural(kind: string): string {
 function Warnings({ ov, onOpen }: { ov: Overview; onOpen: (t: ObjectTarget) => void }) {
   const t = useT();
   const ws = ov.warnings ?? [];
+  if (ws.length === 0) {
+    return (
+      <PageSection title={t("overview.warnings.title")}>
+        <p className="text-[13px] text-muted-foreground">{t("overview.warnings.none")}</p>
+      </PageSection>
+    );
+  }
   return (
-    <Card title={ws.length ? t("overview.warnings.titleCount", { count: ws.length }) : t("overview.warnings.title")} className="p-0 [&>div:first-child]:px-4 [&>div:first-child]:pt-4">
-      {ws.length === 0 ? (
-        <p className="px-4 pb-4 text-sm text-success">{t("overview.warnings.none")}</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead className="bg-muted/35 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-              <tr>
-                {[
-                  t("overview.warnings.lastSeen"),
-                  t("overview.warnings.object"),
-                  ...(ov.namespace ? [] : [t("common.namespace")]),
-                  t("common.reason"),
-                  t("overview.warnings.count"),
-                  t("common.message"),
-                ].map((h) => (
-                  <th key={h} className="px-3 py-2 font-semibold whitespace-nowrap first:pl-4">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {ws.map((w, i) => (
-                <tr key={i} className="border-t border-border/55 align-top transition-colors hover:bg-primary/[0.04] dark:hover:bg-white/[0.03]">
-                  <td className="py-2 pr-3 pl-4 whitespace-nowrap text-muted-foreground">{w.age}</td>
-                  <td className="px-3 py-2">
-                    <div className="flex max-w-[210px] gap-1" title={`${w.kind} ${w.name}`}>
-                      <span className="shrink-0 text-muted-foreground">{w.kind}</span>
-                      {w.resource ? (
-                        <button data-keeps-drawer className="min-w-0 truncate font-medium text-primary hover:underline" onClick={() => onOpen({ resource: w.resource, kind: w.kind, namespace: w.namespace, name: w.name })}>
-                          {w.name}
-                        </button>
-                      ) : (
-                        <span className="min-w-0 truncate">{w.name}</span>
-                      )}
-                    </div>
-                  </td>
-                  {!ov.namespace && <td className="max-w-[160px] truncate px-3 py-2 text-muted-foreground" title={w.namespace}>{w.namespace}</td>}
-                  <td className={cn("px-3 py-2 font-medium whitespace-nowrap", TONE_TEXT.warning)}>{w.reason}</td>
-                  <td className="px-3 py-2 tabular-nums">{w.count}</td>
-                  <td className="selectable min-w-[210px] px-3 py-2 text-xs wrap-anywhere text-muted-foreground">{w.message}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Card>
+    <TableSection
+      title={t("overview.warnings.titleCount", { count: ws.length })}
+      head={[t("overview.warnings.lastSeen"), t("overview.warnings.object"), ...(ov.namespace ? [] : [t("common.namespace")]), t("common.reason"), t("overview.warnings.count"), t("common.message")]}
+      rows={ws.map((w) => [
+        <span className="whitespace-nowrap text-muted-foreground">{w.age}</span>,
+        <div className="flex max-w-[210px] gap-1" title={`${w.kind} ${w.name}`}>
+          <span className="shrink-0 text-muted-foreground">{w.kind}</span>
+          {w.resource ? (
+            <button data-keeps-drawer className="min-w-0 truncate font-medium text-primary hover:underline" onClick={() => onOpen({ resource: w.resource, kind: w.kind, namespace: w.namespace, name: w.name })}>
+              {w.name}
+            </button>
+          ) : (
+            <span className="min-w-0 truncate">{w.name}</span>
+          )}
+        </div>,
+        ...(ov.namespace
+          ? []
+          : [
+              <div className="max-w-[160px] truncate text-muted-foreground" title={w.namespace}>
+                {w.namespace}
+              </div>,
+            ]),
+        <span className="font-medium whitespace-nowrap">{w.reason}</span>,
+        w.count,
+        <div className="selectable min-w-[210px] text-xs wrap-anywhere text-muted-foreground">{w.message}</div>,
+      ])}
+    />
   );
 }

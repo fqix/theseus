@@ -51,7 +51,7 @@ export function GPUTotals({ totals }: { totals: GPUTotal[] }) {
               )}
               {r.allocatable > 0 && (
                 <Tip label={t("gpu.freeTip")}>
-                  <span className={cn("font-medium whitespace-nowrap tabular-nums", r.free > 0 ? "text-success" : "text-warning")}>{t("gpu.free", { count: r.free })}</span>
+                  <span className={cn("font-medium whitespace-nowrap tabular-nums", r.free === 0 && "text-warning")}>{t("gpu.free", { count: r.free })}</span>
                 </Tip>
               )}
             </div>

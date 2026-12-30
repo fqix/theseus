@@ -103,6 +103,8 @@ export type {
     OfficialPlugin,
     Overview,
     PastedContext,
+    PlankGroup,
+    Planks,
     PluginAction,
     PluginCommand,
     PluginPage,
@@ -140,5 +142,6 @@ export type {
     WarningEvent,
     WorkloadLogOptions,
     WorkloadLogStatus,
+    WorkloadPlanks,
     WorkloadStats
 } from "./models.js";

@@ -6,8 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpCircleIcon, EyeIcon, LoaderCircleIcon, RefreshCwIcon, SearchIcon, Trash2Icon, Undo2Icon, XIcon } from "lucide-react";
 import { BrowseService, errorMessage, type ConnectionView, type HelmRelease, type HelmReleaseDetail } from "@/api";
-import { DiffView, Notice } from "@/components/common";
-import { Badge } from "@/components/ui/badge";
+import { DiffView, Notice, ReadOnlyTag } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -76,9 +75,10 @@ export function HelmPage({ conn, initialView }: { conn: ConnectionView; initialV
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/75 bg-muted/20 px-3.5 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/75 px-3.5 py-2">
         <span className="text-[13.5px] font-semibold tracking-tight">Helm</span>
-        <div className="flex rounded-lg border border-border/70 bg-muted/65 p-0.5">
+        <ReadOnlyTag conn={conn} />
+        <div className="flex gap-0.5">
           {(["releases", "charts", "repos"] as const).map((v) => (
             <button
               key={v}
@@ -86,7 +86,7 @@ export function HelmPage({ conn, initialView }: { conn: ConnectionView; initialV
               onClick={() => setView(v)}
               className={cn(
                 "rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all",
-                view === v ? "bg-background text-foreground shadow-2xs ring-1 ring-border/70" : "text-muted-foreground hover:text-foreground",
+                view === v ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {t(`helm.views.${v}`)}
@@ -95,7 +95,7 @@ export function HelmPage({ conn, initialView }: { conn: ConnectionView; initialV
         </div>
         {view === "releases" && <NamespacePicker all={namespaces} selected={selectedNS} onChange={setSelectedNS} />}
         {view === "releases" && (
-          <div className="flex h-8 items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-2.5 shadow-2xs transition-all focus-within:border-primary/60 focus-within:ring-[3px] focus-within:ring-primary/18">
+          <div className="flex h-8 items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-2.5 transition-all focus-within:border-primary/60 focus-within:ring-[3px] focus-within:ring-primary/18">
             <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <input spellCheck={false} autoCorrect="off" autoCapitalize="off" className="w-44 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/80" placeholder={t("helm.filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
           </div>
@@ -140,7 +140,7 @@ export function HelmPage({ conn, initialView }: { conn: ConnectionView; initialV
         <div className="h-full min-w-0 flex-1 overflow-auto">
           {releases && (
             <table className="w-full text-[13px]">
-              <thead className="sticky top-0 z-10 bg-muted/45 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase backdrop-blur-md shadow-[0_1px_0_var(--border)]">
+              <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-medium text-muted-foreground shadow-[0_1px_0_var(--border)]">
                 <tr>
                   {[t("helm.columns.name"), t("common.namespace"), t("helm.columns.revision"), t("helm.columns.status"), t("helm.columns.chart"), t("helm.columns.appVersion"), t("helm.columns.updated")].map((h) => (
                     <th key={h} className="px-3 py-2 font-semibold whitespace-nowrap">
@@ -155,8 +155,8 @@ export function HelmPage({ conn, initialView }: { conn: ConnectionView; initialV
                     key={key(r)}
                     data-keeps-drawer
                     className={cn(
-                      "cursor-default border-b border-border/50 transition-colors hover:bg-primary/[0.045] dark:hover:bg-white/[0.03]",
-                      open && key(open) === key(r) && "bg-primary/10 hover:bg-primary/12",
+                      "cursor-default border-b border-border/50 transition-colors hover:bg-muted",
+                      open && key(open) === key(r) && "bg-accent hover:bg-accent",
                     )}
                     onClick={() => {
                       setObjects([]);
@@ -242,9 +242,9 @@ function ReleaseBody(props: {
   const d = detail;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-start gap-2 border-b border-border/75 bg-muted/20 px-3.5 py-2">
+      <div className="flex shrink-0 items-start gap-2 border-b border-border/75 px-3.5 py-2">
         <div className="flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-2">
-          <Badge variant="primary">{t("helm.release.badge")}</Badge>
+          <span className="text-[13px] text-muted-foreground">{t("helm.release.badge")}</span>
           <span className="selectable min-w-0 truncate text-[13.5px] font-semibold tracking-tight">{release.name}</span>
           <span className="shrink-0 text-xs text-muted-foreground">{t("helm.release.inNamespace", { namespace: release.namespace })}</span>
           <div className="flex-1" />

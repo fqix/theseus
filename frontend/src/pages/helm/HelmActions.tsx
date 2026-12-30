@@ -355,7 +355,7 @@ export function ChartsView({ onInstall }: { onInstall: (c?: HelmChart) => void }
           void search(query.trim());
         }}
       >
-        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-2.5 shadow-2xs transition-all focus-within:border-primary/60 focus-within:ring-[3px] focus-within:ring-primary/18">
+        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-2.5 transition-all focus-within:border-primary/60 focus-within:ring-[3px] focus-within:ring-primary/18">
           <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <input spellCheck={false} autoCorrect="off" autoCapitalize="off" className="w-64 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/80" placeholder={t("helm.charts.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
@@ -369,7 +369,7 @@ export function ChartsView({ onInstall }: { onInstall: (c?: HelmChart) => void }
         {charts && charts.length === 0 && <p className="p-6 text-center text-muted-foreground">{t("helm.charts.none")}</p>}
         {charts && charts.length > 0 && (
           <table className="w-full text-[13px]">
-            <thead className="sticky top-0 bg-muted/45 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase backdrop-blur-md shadow-[0_1px_0_var(--border)]">
+            <thead className="sticky top-0 bg-muted text-left text-xs font-medium text-muted-foreground shadow-[0_1px_0_var(--border)]">
               <tr>
                 {[t("helm.columns.chart"), t("helm.columns.version"), t("helm.columns.appVersion"), t("helm.columns.description")].map((h) => (
                   <th key={h} className="px-3 py-2 font-semibold">

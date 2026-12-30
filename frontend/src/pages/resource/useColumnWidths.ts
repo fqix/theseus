@@ -76,10 +76,11 @@ export function useColumnWidths(keys: string[], widths: Record<string, number>, 
   };
 
   const tableStyle = Object.fromEntries(Object.entries(widths).map(([key, width]) => [userWidth(key), `${width}px`])) as CSSProperties;
-  const headerStyle = (key: string): CSSProperties => {
-    const width = `var(${frozenWidth(key)}, var(${userWidth(key)}))`;
+  // squeezed: the width while the user has set none
+  const headerStyle = (key: string, squeezed?: number): CSSProperties => {
+    const width = `var(${frozenWidth(key)}, var(${userWidth(key)}${squeezed ? `, ${squeezed}px` : ""}))`;
     return { width, minWidth: width, maxWidth: width }; // width alone gives way to the other columns
   };
-  const cellStyle = (key: string): CSSProperties => ({ maxWidth: `var(${userWidth(key)}, 420px)` });
+  const cellStyle = (key: string, squeezed = 420): CSSProperties => ({ maxWidth: `var(${userWidth(key)}, ${squeezed}px)` });
   return { table, tableStyle, headerStyle, cellStyle, startResize, reset };
 }

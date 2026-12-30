@@ -14,5 +14,6 @@ import { helm } from "./helm";
 import { chat } from "./chat";
 import { devnet } from "./devnet";
 import { intercept } from "./intercept";
+import { planks } from "./planks";
 
-export const en = { common, shell, welcome, connection, settings, resource, object, details, overview, gpu, health, helm, chat, devnet, intercept };
+export const en = { common, shell, welcome, connection, settings, resource, object, details, overview, gpu, health, helm, chat, devnet, intercept, planks };

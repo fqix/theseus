@@ -1,6 +1,6 @@
 // Workspace tabs rendered inline inside the unified top chrome.
 import { useEffect, useRef } from "react";
-import { CpuIcon, HeartPulseIcon, LayoutDashboardIcon, LayoutGridIcon, PackageIcon, PinIcon, PuzzleIcon, ServerIcon, XIcon } from "lucide-react";
+import { CpuIcon, HeartPulseIcon, LayoutDashboardIcon, LayoutGridIcon, LockIcon, PackageIcon, PinIcon, PuzzleIcon, ServerIcon, XIcon } from "lucide-react";
 import type { ConnectionView, Environment } from "@/api";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { t, useT } from "@/i18n";
@@ -106,12 +106,12 @@ export function AppTabBar(props: {
                 className={cn(
                   "group relative flex h-7 max-w-[230px] min-w-[140px] cursor-default items-center gap-1.5 rounded-lg px-2.5 text-xs transition-all",
                   active
-                    ? "bg-secondary/95 font-medium text-foreground shadow-2xs ring-1 ring-border/85"
+                    ? "bg-secondary font-medium text-foreground"
                     : "text-muted-foreground hover:bg-accent/65 hover:text-foreground",
                 )}
               >
                 {conn?.production ? (
-                  <span className="size-1.5 shrink-0 rounded-full bg-destructive" title={t("shell.sidebar.prod")} />
+                  <LockIcon className="size-3 shrink-0" strokeWidth={2.5} aria-label={t("shell.sidebar.prod")} />
                 ) : (
                   envColor && <span className={cn("size-1.5 shrink-0 rounded-full", envColor)} title={conn.env} />
                 )}

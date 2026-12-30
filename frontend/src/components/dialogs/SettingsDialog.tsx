@@ -73,7 +73,7 @@ export function SettingsDialog(props: { section: SettingsSection; theme: Theme; 
       <DialogContent className="h-[640px] gap-0 overflow-hidden p-0 sm:max-w-[900px]">
         <div className="flex min-h-0 flex-1">
           <nav className="flex w-52 shrink-0 flex-col gap-0.5 border-r border-border/75 bg-sidebar p-2.5 pt-4">
-            <DialogTitle className="px-2.5 pb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t("common.settings")}</DialogTitle>
+            <DialogTitle className="px-2.5 pb-3 text-[13px] font-semibold">{t("common.settings")}</DialogTitle>
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
@@ -279,7 +279,7 @@ function AboutSection({ status, onChanged }: { status?: MCPStatus; onChanged: ()
       </div>
       <div className="flex flex-col gap-2 text-sm">
         <div className="flex items-center gap-2">
-          theseus-mcp {status.installed ? <Badge variant="success">{t("settings.about.installed", { version: status.version })}</Badge> : <Badge variant="destructive">{t("settings.about.notInstalled")}</Badge>}
+          theseus-mcp {status.installed ? <Badge variant="secondary">{t("settings.about.installed", { version: status.version })}</Badge> : <Badge variant="destructive">{t("settings.about.notInstalled")}</Badge>}
           {status.installed && !status.version_matches && <Badge>{t("settings.about.differs")}</Badge>}
           <code className="selectable font-mono text-xs text-muted-foreground">{status.path}</code>
         </div>
@@ -543,7 +543,7 @@ function PluginsSection({ onChanged }: { onChanged: () => void }) {
             ) : p.needs_approval ? (
               <Badge variant="warning">{t("settings.plugins.needsApproval")}</Badge>
             ) : p.enabled ? (
-              <Badge variant="success">{t("settings.plugins.on")}</Badge>
+              <Badge variant="secondary">{t("settings.plugins.on")}</Badge>
             ) : (
               <Badge>{t("settings.plugins.off")}</Badge>
             )}

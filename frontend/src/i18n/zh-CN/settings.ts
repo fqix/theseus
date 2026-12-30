@@ -23,7 +23,7 @@ export const settings: Messages["settings"] = {
     connections: "连接",
     connectionsHint: "只有打开的连接对 MCP 客户端可见。新建的连接不会自动开放。",
     noConnections: "还没有连接。",
-    productionBadge: "生产 · 只读",
+    productionBadge: "生产，只读",
   },
   tools: {
     title: "工具",

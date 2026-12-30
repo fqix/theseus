@@ -204,7 +204,7 @@ function RelatedTable({ group, onOpen }: { group: RelatedGroup; onOpen: OpenFn }
                 const cell = r.cells?.[i] ?? "";
                 const tone = cellTone(c, cell);
                 return (
-                  <td key={c} className={cn("max-w-[260px] truncate px-1 py-1 whitespace-nowrap", i === 0 && "font-medium text-info", tone && TONE_TEXT[tone])} title={cell}>
+                  <td key={c} className={cn("max-w-[260px] truncate px-1 py-1 whitespace-nowrap", i === 0 && "font-medium text-info", (tone === "warning" || tone === "error") && TONE_TEXT[tone])} title={cell}>
                     {cell}
                   </td>
                 );

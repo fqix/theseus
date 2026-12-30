@@ -355,6 +355,15 @@ export function PickTransferPath(folder: boolean): $CancellablePromise<string> {
 }
 
 /**
+ * Planks groups the pods of the workloads of a kind (Deployment, StatefulSet or
+ * DaemonSet; empty: all of them), in all namespaces or in one. It only lists
+ * what the kind needs.
+ */
+export function Planks(connID: string, $namespace: string, kind: string): $CancellablePromise<$models.Planks> {
+    return $Call.ByID(2775424916, connID, $namespace, kind);
+}
+
+/**
  * PortForwards lists the running port forwards, oldest first.
  */
 export function PortForwards(): $CancellablePromise<$models.PortForwardView[] | null> {

@@ -167,7 +167,7 @@ export function SavedForwardsCard({ conn }: { conn: ConnectionView }) {
     setError(errs.join("\n"));
   };
   return (
-    <Card className="overflow-hidden">
+    <Card>
       <CardHeader>
         <div className="flex w-full items-center gap-2">
           <span className="flex-1">{t("shell.portForwards.savedTitle")}</span>
@@ -180,7 +180,7 @@ export function SavedForwardsCard({ conn }: { conn: ConnectionView }) {
         {mine.map((f) => {
           const r = runningOf(f);
           return (
-            <div key={f.id} className="flex items-center gap-2 px-4 py-2 text-[13px]">
+            <div key={f.id} className="flex items-center gap-2 py-2 text-[13px]">
               <span className={cn("size-2 shrink-0 rounded-full", r ? (r.last_error ? "bg-warning" : "bg-success") : "bg-muted-foreground/40")} />
               <span className="selectable min-w-0 flex-1 font-mono text-xs">
                 127.0.0.1:{f.local_port} → {target(f)} <span className="text-muted-foreground">({f.namespace})</span>

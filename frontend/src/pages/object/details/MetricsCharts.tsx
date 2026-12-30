@@ -18,7 +18,7 @@ const REFRESH_MS = 60_000;
 
 type Req = Omit<MetricsRequest, "minutes">;
 
-export function MetricsCharts({ request, className }: { request: Req; className?: string }) {
+export function MetricsCharts({ request, className, row }: { request: Req; className?: string; row?: boolean /* the charts side by side where there is room */ }) {
   const t = useT();
   const [minutes, setMinutes] = useState(60);
   const [result, setResult] = useState<MetricsResult | null>(null);
@@ -53,15 +53,15 @@ export function MetricsCharts({ request, className }: { request: Req; className?
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-center gap-2">
-        <div className="flex rounded-lg border border-border/70 bg-muted/65 p-0.5">
+        <div className="flex gap-0.5">
           {RANGES.map((r) => (
             <button
               key={r.label}
               type="button"
               onClick={() => setMinutes(r.minutes)}
               className={cn(
-                "rounded-md px-2 py-0.5 text-xs font-medium transition-all",
-                minutes === r.minutes ? "bg-background text-foreground shadow-2xs ring-1 ring-border/70" : "text-muted-foreground hover:text-foreground",
+                "rounded-md px-2 py-0.5 text-xs font-medium transition-colors",
+                minutes === r.minutes ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {r.label}
@@ -70,23 +70,25 @@ export function MetricsCharts({ request, className }: { request: Req; className?
         </div>
         <span className="ml-auto text-[11px] text-muted-foreground">{t("details.metrics.from", { source: result.source })}</span>
       </div>
-      <Chart title="CPU" lines={[{ s: series("cpu"), color: "var(--info)", label: t("details.metrics.used") }]} format={formatCores} time={time} />
-      <Chart title={t("details.metrics.memory")} lines={[{ s: series("memory"), color: "var(--success)", label: t("details.metrics.workingSet") }]} format={formatBytes} time={time} />
-      <Chart
-        title={t("details.metrics.network")}
-        lines={[
-          { s: series("net_rx"), color: "var(--info)", label: t("details.metrics.received") },
-          { s: series("net_tx"), color: "var(--warning)", label: t("details.metrics.sent") },
-        ]}
-        format={(v) => `${formatBytes(v)}/s`}
-        time={time}
-      />
-      {hasGPU && (
-        <>
-          <Chart title={t("details.metrics.gpuUtil")} lines={[{ s: series("gpu_util"), color: "var(--info)", label: t("details.metrics.average") }]} format={(v) => `${Math.round(v * 100)}%`} time={time} />
-          <Chart title={t("details.metrics.gpuMemory")} lines={[{ s: series("gpu_memory"), color: "var(--success)", label: t("details.metrics.used") }]} format={formatBytes} time={time} />
-        </>
-      )}
+      <div className={cn("grid gap-x-6 gap-y-3", row && "@3xl:grid-cols-3")}>
+        <Chart title="CPU" lines={[{ s: series("cpu"), color: "var(--info)", label: t("details.metrics.used") }]} format={formatCores} time={time} />
+        <Chart title={t("details.metrics.memory")} lines={[{ s: series("memory"), color: "var(--info)", label: t("details.metrics.workingSet") }]} format={formatBytes} time={time} />
+        <Chart
+          title={t("details.metrics.network")}
+          lines={[
+            { s: series("net_rx"), color: "var(--info)", label: t("details.metrics.received") },
+            { s: series("net_tx"), color: "var(--muted-foreground)", label: t("details.metrics.sent") },
+          ]}
+          format={(v) => `${formatBytes(v)}/s`}
+          time={time}
+        />
+        {hasGPU && (
+          <>
+            <Chart title={t("details.metrics.gpuUtil")} lines={[{ s: series("gpu_util"), color: "var(--info)", label: t("details.metrics.average") }]} format={(v) => `${Math.round(v * 100)}%`} time={time} />
+            <Chart title={t("details.metrics.gpuMemory")} lines={[{ s: series("gpu_memory"), color: "var(--info)", label: t("details.metrics.used") }]} format={formatBytes} time={time} />
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -128,7 +130,7 @@ function Chart(props: { title: string; lines: { s?: MetricSeries; color: string;
         <AreaChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis dataKey="ts" tickFormatter={props.time} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} minTickGap={40} stroke="var(--border)" />
-          <YAxis tickFormatter={(v: number) => props.format(v)} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} width={64} stroke="var(--border)" />
+          <YAxis tickFormatter={(v: number) => props.format(v)} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} width={72} stroke="var(--border)" />
           <ChartTooltip
             labelFormatter={(ts) => new Date(Number(ts) * 1000).toLocaleString(dateLocale())}
             formatter={(v, name) => [props.format(Number(v)), props.lines[Number(String(name).slice(1))]?.label ?? name]}

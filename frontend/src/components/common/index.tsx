@@ -1,11 +1,15 @@
 // Small building blocks shared by pages and dialogs.
 import { ReactNode, useEffect, useState } from "react";
-import { AlertCircleIcon, CableIcon, CheckCircle2Icon, LoaderCircleIcon, ServerIcon, SquareTerminalIcon, TriangleAlertIcon } from "lucide-react";
+import { AlertCircleIcon, CableIcon, CheckCircle2Icon, LoaderCircleIcon, LockIcon, ServerIcon, SquareTerminalIcon, TriangleAlertIcon } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { ColoredLine, useTokens } from "@/components/common/HighlightedText";
 import { t, useT } from "@/i18n";
 import { cn } from "@/utils";
-import type { Change } from "@/api";
+import { Badge } from "@/components/ui/badge";
+import { Tip } from "@/components/ui/tooltip";
+import { isReadOnly, readOnlyReason } from "@/utils/connection";
+import { TONE_TEXT, type Tone } from "@/utils/k8s";
+import type { Change, ConnectionView } from "@/api";
 import type { ConnStatus, Mode } from "@/types";
 
 /** A labelled form row with an optional hint below the control. */
@@ -67,7 +71,7 @@ export function ModeIcon({ mode, className }: { mode: string; className?: string
   return <Icon className={cn("size-4 text-muted-foreground", className)} />;
 }
 
-/** Connection status dot: glowing emerald when it works, coral after a failure, turning while it is tried. */
+/** Connection status: a dot when it works, a square after a failure, turning while it is tried. */
 export function StatusDot({ status }: { status?: ConnStatus["state"] }) {
   if (!status) return null;
   if (status === "testing" || status === "connecting") return <LoaderCircleIcon className="size-3 shrink-0 animate-spin text-primary" />;
@@ -76,10 +80,51 @@ export function StatusDot({ status }: { status?: ConnStatus["state"] }) {
       className={cn(
         "inline-block size-2 shrink-0 rounded-full",
         status === "ok"
-          ? "bg-success shadow-[0_0_6px_color-mix(in_oklab,var(--success)_65%,transparent)]"
-          : "bg-destructive shadow-[0_0_6px_color-mix(in_oklab,var(--destructive)_65%,transparent)]",
+          ? "bg-success"
+          : "rounded-none bg-destructive",
       )}
     />
+  );
+}
+
+/** A status word: plain while all is well, so that the others stand out, by a mark and not only by color. */
+export function StatusText({ tone, children }: { tone: Tone; children: ReactNode }) {
+  if (tone !== "error" && tone !== "warning") return <span className={tone === "muted" || tone === "info" ? "text-muted-foreground" : undefined}>{children}</span>;
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 font-semibold", TONE_TEXT[tone])}>
+      <span aria-hidden className={cn("h-3 w-[7px] shrink-0 rounded-[1.5px]", tone === "error" ? "rotate-12 bg-destructive" : "border-[1.5px] border-warning")} />
+      {children}
+    </span>
+  );
+}
+
+/** Marks what belongs to production: the same wherever it appears, with the lock alone where the word is already near and names need the room. */
+export function ProductionBadge({ small, lockOnly, children }: { small?: boolean; lockOnly?: boolean; children?: ReactNode }) {
+  useT();
+  const label = children ?? t("shell.sidebar.prod");
+  return (
+    <Badge variant="production" className={cn(small && "gap-0.5 px-1 py-0 text-[10px] leading-4 [&>svg]:size-2.5", lockOnly && "py-[3px]")} title={lockOnly ? t("shell.sidebar.prodReadOnly") : undefined}>
+      <LockIcon strokeWidth={2.5} /> {lockOnly ? <span className="sr-only">{label}</span> : label}
+    </Badge>
+  );
+}
+
+/** Beside the title of a page: that its connection can only be read, and why. */
+export function ReadOnlyTag({ conn }: { conn: ConnectionView }) {
+  const t = useT();
+  if (!isReadOnly(conn)) return null;
+  return (
+    <Tip label={readOnlyReason(conn)}>
+      <span>
+        {conn.production ? (
+          <ProductionBadge>{t("shell.sidebar.prodReadOnly")}</ProductionBadge>
+        ) : (
+          <Badge variant="outline">
+            <LockIcon /> {t("shell.sidebar.readOnly")}
+          </Badge>
+        )}
+      </span>
+    </Tip>
   );
 }
 
@@ -107,7 +152,7 @@ export function SuggestInput(props: { id: string; value: string; options: string
         placeholder={props.placeholder}
         onChange={(e) => props.onChange(e.target.value)}
         className={cn(
-          "h-8.5 w-full rounded-lg border border-input/90 bg-background/60 px-3 text-[13px] shadow-2xs transition-[color,border-color,box-shadow] outline-none placeholder:text-muted-foreground/80 focus-visible:border-primary/60 focus-visible:ring-[3px] focus-visible:ring-primary/18",
+          "h-8.5 w-full rounded-lg border border-input/90 bg-background/60 px-3 text-[13px] transition-[color,border-color,box-shadow] outline-none placeholder:text-muted-foreground/80 focus-visible:border-primary/60 focus-visible:ring-[3px] focus-visible:ring-primary/18",
           props.className,
         )}
       />

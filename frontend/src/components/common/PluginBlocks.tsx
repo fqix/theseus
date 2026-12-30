@@ -10,12 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { dateLocale, t, useT } from "@/i18n";
 import { cn } from "@/utils";
+import { StatusText } from "@/components/common";
 import { TONE_TEXT, type ObjectTarget, type Tone } from "@/utils/k8s";
 
 type Block = Record<string, any>;
 
-const TONES: Record<string, "success" | "warning" | "destructive" | "info" | "outline"> = {
-  success: "success",
+const TONES: Record<string, "secondary" | "warning" | "destructive" | "info" | "outline"> = {
+  success: "secondary",
   warning: "warning",
   error: "destructive",
   info: "info",
@@ -42,11 +43,10 @@ function Cell({ value }: { value: unknown }) {
   const text = cellText(value);
   const tone = typeof value === "object" && value !== null ? str((value as Block).tone) : "";
   if (!tone || !text) return text;
-  if (tone === "muted" || !TONES[tone]) return <span className="text-muted-foreground">{text}</span>;
   return (
-    <Badge variant={TONES[tone]} className="whitespace-nowrap">
-      {text}
-    </Badge>
+    <span className="whitespace-nowrap">
+      <StatusText tone={TONES[tone] ? (tone as Tone) : "muted"}>{text}</StatusText>
+    </span>
   );
 }
 
@@ -69,11 +69,11 @@ function renderBlock(b: Block, onOpen: (t: ObjectTarget) => void): ReactNode {
       );
     case "stats":
       return (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-3">
           {((b.items ?? []) as Block[]).map((s, i) => (
-            <div key={i} className="rounded-lg border border-border/85 bg-card px-3 py-2 shadow-2xs">
+            <div key={i} className="min-w-0">
               <div className="truncate text-xs text-muted-foreground">{str(s.label)}</div>
-              <div className={cn("text-xl font-semibold tabular-nums", TONE_TEXT[str(s.tone) as Tone])}>{str(s.value)}</div>
+              <div className={cn("text-xl font-semibold tabular-nums", s.tone !== "success" && TONE_TEXT[str(s.tone) as Tone])}>{str(s.value)}</div>
             </div>
           ))}
         </div>

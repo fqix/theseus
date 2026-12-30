@@ -64,12 +64,18 @@ export interface Theme {
   palette: Palette;
   terminal: TerminalColors;
   syntax?: SyntaxColors; // none: Monaco's own light or dark colors
+  uiFont?: string; // none: Geist
   displayFont?: string; // for large titles; none: the UI font
+  nameStretch?: string; // width of the letters of names and titles, for a font that has it
+  radius?: string; // none: that of the stylesheet
+  plank?: string; // of the pods that work; none: the primary color
   pair: string; // the theme the light/dark switch goes to
 }
 
 // Warm paper and terracotta, with serif titles
 const SERIF = '"Iowan Old Style", Charter, Georgia, "Songti SC", "Noto Serif CJK SC", serif';
+
+const ARCHIVO = '"Archivo Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 
 const CLAY_LIGHT_TERMINAL: TerminalColors = {
   background: "#fbfaf6",
@@ -124,6 +130,7 @@ export const THEMES: Theme[] = [
     dark: false,
     pair: "clay-dark",
     displayFont: SERIF,
+    plank: "#55788f", // a gray blue: terracotta is too close to the red of failures
     terminal: CLAY_LIGHT_TERMINAL,
     palette: {
       background: "#faf9f5",
@@ -154,6 +161,7 @@ export const THEMES: Theme[] = [
     dark: true,
     pair: "clay-light",
     displayFont: SERIF,
+    plank: "#82a7bc", // a gray blue: terracotta is too close to the red of failures
     terminal: CLAY_DARK_TERMINAL,
     palette: {
       background: "#262624",
@@ -588,6 +596,113 @@ export const THEMES: Theme[] = [
       brightWhite: "#ffffff",
     },
   },
+  // Sailcloth and deep sea. Oxide red is for failures only, brass for warnings only
+  {
+    id: "hull-light",
+    name: "Hull Light",
+    dark: false,
+    pair: "hull-dark",
+    uiFont: ARCHIVO,
+    nameStretch: "118%", // names of clusters and titles in wide letters, like a ship's on its stern
+    radius: "0.375rem",
+    terminal: {
+      background: "#f7fafa",
+      foreground: "#0f2730",
+      cursor: "#0b5a72",
+      selectionBackground: "#0b5a7230",
+      black: "#0f2730",
+      red: "#9e2f1f",
+      green: "#1f6652",
+      yellow: "#7a5800",
+      blue: "#28618c",
+      magenta: "#7a4470",
+      cyan: "#0b6a78",
+      white: "#4b616b",
+      brightBlack: "#4b616b",
+      brightRed: "#b5452f",
+      brightGreen: "#2d7d66",
+      brightYellow: "#8f6a0c",
+      brightBlue: "#3a77a6",
+      brightMagenta: "#925a87",
+      brightCyan: "#1b7f8e",
+      brightWhite: "#6d838c",
+    },
+    palette: {
+      background: "#f2f6f6",
+      foreground: "#0f2730",
+      card: "#f2f6f6",
+      popover: "#fbfdfd",
+      primary: "#0b5a72",
+      primaryForeground: "#ffffff",
+      secondary: "#e0e9eb",
+      muted: "#e7eeef",
+      mutedForeground: "#4b616b",
+      accent: "#d8e4e7",
+      destructive: "#9e2f1f",
+      border: "#c9d6da",
+      input: "#b3c4ca",
+      ring: "#0b5a72",
+      sidebar: "#e2eaec",
+      sidebarAccent: "#d0dde1",
+      sidebarBorder: "#c5d3d7",
+      success: "#1f6652",
+      warning: "#7a5800",
+      info: "#28618c",
+    },
+  },
+  {
+    id: "hull-dark",
+    name: "Hull Dark",
+    dark: true,
+    pair: "hull-light",
+    uiFont: ARCHIVO,
+    nameStretch: "118%", // names of clusters and titles in wide letters, like a ship's on its stern
+    radius: "0.375rem",
+    terminal: {
+      background: "#0b2530",
+      foreground: "#deeaed",
+      cursor: "#7fc4d4",
+      selectionBackground: "#7fc4d440",
+      black: "#1d4252",
+      red: "#f39480",
+      green: "#86c9b0",
+      yellow: "#e0b963",
+      blue: "#93c1e6",
+      magenta: "#d3a6cb",
+      cyan: "#7fc4d4",
+      white: "#b9cdd4",
+      brightBlack: "#7f9ba5",
+      brightRed: "#f8b0a0",
+      brightGreen: "#a5dac6",
+      brightYellow: "#ecce8b",
+      brightBlue: "#b1d3ef",
+      brightMagenta: "#e2bfdc",
+      brightCyan: "#a2d7e3",
+      brightWhite: "#f2f8f9",
+    },
+    palette: {
+      background: "#0f2c38",
+      foreground: "#deeaed",
+      card: "#0f2c38",
+      popover: "#17394a",
+      primary: "#7fc4d4",
+      primaryForeground: "#08232d",
+      secondary: "#1d4252",
+      muted: "#163644",
+      mutedForeground: "#9ab4bd",
+      accent: "#1f4657",
+      destructive: "#f39480",
+      border: "#28495a",
+      input: "#3a6072",
+      ring: "#7fc4d4",
+      sidebar: "#0b2530",
+      sidebarAccent: "#1a3f4e",
+      sidebarBorder: "#1c3d4b",
+      success: "#86c9b0",
+      warning: "#e0b963",
+      info: "#93c1e6",
+    },
+  },
 ];
 
 export function themeById(id: string | null | undefined): Theme | undefined {
@@ -625,8 +740,17 @@ export function applyTheme(t: Theme) {
   for (const [field, vars] of VARS) {
     for (const v of vars) root.style.setProperty(v, t.palette[field]);
   }
-  if (t.displayFont) root.style.setProperty("--display-font", t.displayFont);
-  else root.style.removeProperty("--display-font");
+  const optional: [string, string | undefined][] = [
+    ["--ui-font", t.uiFont],
+    ["--display-font", t.displayFont ?? t.uiFont],
+    ["--name-stretch", t.nameStretch],
+    ["--radius", t.radius],
+    ["--plank", t.plank],
+  ];
+  for (const [v, value] of optional) {
+    if (value) root.style.setProperty(v, value);
+    else root.style.removeProperty(v);
+  }
   root.style.setProperty("--terminal-background", t.terminal.background);
   root.style.setProperty("--terminal-foreground", t.terminal.foreground);
   window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: t }));

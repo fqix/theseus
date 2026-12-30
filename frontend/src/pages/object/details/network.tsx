@@ -205,7 +205,7 @@ export function EndpointsDetails({ obj, onOpen }: DetailProps) {
           <MiniTable
             head={[t("details.shared.address"), t("details.shared.ready"), t("details.shared.target")]}
             rows={[
-              ...((s.addresses ?? []) as K8sObject[]).map((a) => [<Addresses values={[a.ip]} />, <span className="text-success">{t("common.yes")}</span>, targetLink({ ...a.targetRef, nodeName: a.nodeName }, onOpen)]),
+              ...((s.addresses ?? []) as K8sObject[]).map((a) => [<Addresses values={[a.ip]} />, t("common.yes"), targetLink({ ...a.targetRef, nodeName: a.nodeName }, onOpen)]),
               ...((s.notReadyAddresses ?? []) as K8sObject[]).map((a) => [<Addresses values={[a.ip]} />, <span className="text-warning">{t("common.no")}</span>, targetLink({ ...a.targetRef, nodeName: a.nodeName }, onOpen)]),
             ]}
           />
@@ -235,7 +235,7 @@ export function EndpointSliceDetails({ obj, onOpen }: DetailProps) {
           head={[t("details.shared.addresses"), t("details.shared.ready"), t("details.shared.target"), t("details.endpoints.zone")]}
           rows={eps.map((e) => [
             <Addresses values={e.addresses} />,
-            e.conditions?.ready === false ? <span className="text-warning">{t("common.no")}</span> : <span className="text-success">{t("common.yes")}</span>,
+            e.conditions?.ready === false ? <span className="text-warning">{t("common.no")}</span> : t("common.yes"),
             targetLink({ ...e.targetRef, nodeName: e.nodeName }, onOpen),
             e.zone ?? "",
           ])}
