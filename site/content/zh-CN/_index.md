@@ -209,7 +209,7 @@ description: Theseus 是一款 Kubernetes 桌面应用，可直连集群，也�
         <h3>按你的习惯来</h3>
         <ul>
           <li>命令面板（<code>⌘K</code> / <code>Ctrl+K</code>），kubeconfig 文件自动同步。</li>
-          <li>十套浅深成对的配色主题：默认是暖色的 Clay，另有 Dracula、One Dark Pro 和 GitHub 等。</li>
+          <li>十二套浅深成对的配色主题：默认是暖色的 Clay，另有 Dracula、One Dark Pro 和 GitHub 等。</li>
         </ul>
       </div>
     </div>

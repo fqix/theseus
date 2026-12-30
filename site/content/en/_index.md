@@ -209,7 +209,7 @@ description: Theseus is a desktop app for Kubernetes clusters, direct or through
         <h3>Make it yours</h3>
         <ul>
           <li>Command palette (<code>⌘K</code> / <code>Ctrl+K</code>), and kubeconfig files kept in sync.</li>
-          <li>Ten color themes in light and dark pairs: warm Clay by default, and Dracula, One Dark Pro, GitHub and more.</li>
+          <li>Twelve color themes in light and dark pairs: warm Clay by default, and Dracula, One Dark Pro, GitHub and more.</li>
         </ul>
       </div>
     </div>
