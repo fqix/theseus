@@ -3,8 +3,10 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -23,16 +25,17 @@ import (
 
 // Overview summarizes a cluster, or one namespace of it, for the overview page.
 type Overview struct {
-	Namespace string          `json:"namespace"`           // "" for the whole cluster
-	Nodes     *NodeStats      `json:"nodes,omitempty"`     // only for the whole cluster, if nodes can be listed
-	CPU       Usage           `json:"cpu"`                 // cores
-	Memory    Usage           `json:"memory"`              // bytes
-	GPUs      []GPUTotal      `json:"gpus"`                // by resource; empty without GPUs
-	Workloads []WorkloadStats `json:"workloads"`           // in a fixed order
-	Warnings  []WarningEvent  `json:"warnings"`            // newest first
-	Errors    []string        `json:"errors,omitempty"`    // parts that could not be loaded
-	Truncated bool            `json:"truncated,omitempty"` // some list hit maxOverviewItems
-	Metrics   bool            `json:"metrics"`             // CPU.Usage and Memory.Usage are set from metrics-server
+	Namespace string           `json:"namespace"`           // "" for the whole cluster
+	Nodes     *NodeStats       `json:"nodes,omitempty"`     // only for the whole cluster, if nodes can be listed
+	CPU       Usage            `json:"cpu"`                 // cores
+	Memory    Usage            `json:"memory"`              // bytes
+	GPUs      []GPUTotal       `json:"gpus"`                // by resource; empty without GPUs
+	Workloads []WorkloadStats  `json:"workloads"`           // in a fixed order
+	Planks    []WorkloadPlanks `json:"planks"`              // the pods of each workload; null if one of the lists they need failed or was too long
+	Warnings  []WarningEvent   `json:"warnings"`            // newest first
+	Errors    []string         `json:"errors,omitempty"`    // parts that could not be loaded
+	Truncated bool             `json:"truncated,omitempty"` // some list hit maxOverviewItems
+	Metrics   bool             `json:"metrics"`             // CPU.Usage and Memory.Usage are set from metrics-server
 }
 
 // NodeStats counts nodes.
@@ -109,7 +112,6 @@ func (s *BrowseService) Overview(ctx context.Context, connID, namespace string) 
 	ov := Overview{Namespace: namespace}
 	var mu sync.Mutex
 	var nodes []corev1.Node // for the GPUs, with pods
-	var pods []corev1.Pod
 	var dra *kube.DRA
 	podsListed := false
 	fail := func(what string, err error) {
@@ -148,10 +150,12 @@ func (s *BrowseService) Overview(ctx context.Context, connID, namespace string) 
 			mu.Unlock()
 		})
 	}
+	var src plankSources
+	var cut atomic.Bool // pods that were not read would look missing
 	stats := make([]WorkloadStats, len(workloadKinds))
 	for i, k := range workloadKinds {
 		run(func() {
-			counts, podItems, more, err := k.count(ctx, kc, namespace)
+			counts, more, err := k.count(ctx, kc, namespace, &src)
 			stats[i] = newWorkloadStats(k.kind, k.resource, counts)
 			if err != nil {
 				stats[i].Error = err.Error()
@@ -159,11 +163,14 @@ func (s *BrowseService) Overview(ctx context.Context, connID, namespace string) 
 			}
 			if more {
 				truncated()
+				if plankKinds[k.kind] {
+					cut.Store(true)
+				}
 			}
 			if k.kind == "Pod" {
-				cpu, mem := podRequests(podItems)
+				cpu, mem := podRequests(src.pods)
 				mu.Lock()
-				pods, podsListed = podItems, true
+				podsListed = true
 				ov.CPU.Requests, ov.CPU.Limits = cpu[0], cpu[1]
 				ov.Memory.Requests, ov.Memory.Limits = mem[0], mem[1]
 				mu.Unlock()
@@ -207,9 +214,12 @@ func (s *BrowseService) Overview(ctx context.Context, connID, namespace string) 
 	})
 	wg.Wait()
 	ov.Workloads = stats
+	if !cut.Load() && !slices.ContainsFunc(stats, func(w WorkloadStats) bool { return w.Error != "" && plankKinds[w.Kind] }) {
+		ov.Planks = src.group(time.Now())
+	}
 	ov.GPUs = []GPUTotal{}
 	if podsListed { // or everything would look free
-		ov.GPUs = kube.BuildGPUView(nodes, pods, dra).Resources
+		ov.GPUs = kube.BuildGPUView(nodes, src.pods, dra).Resources
 	}
 	sort.Strings(ov.Errors)
 	return ov, nil
@@ -224,23 +234,24 @@ func newWorkloadStats(kind, resource string, counts map[string]int) WorkloadStat
 	return ws
 }
 
-// workloadKind lists one workload kind and counts it by status; for pods it
-// also returns the pods, to sum their requests.
+// workloadKind lists one workload kind, keeps in src what the planks are made of
+// and counts by status.
 type workloadKind struct {
 	kind, resource string
-	count          func(ctx context.Context, kc kubernetes.Interface, ns string) (counts map[string]int, pods []corev1.Pod, more bool, err error)
+	count          func(ctx context.Context, kc kubernetes.Interface, ns string, src *plankSources) (counts map[string]int, more bool, err error)
 }
 
 var workloadKinds = []workloadKind{
-	{"Pod", "pods", func(ctx context.Context, kc kubernetes.Interface, ns string) (map[string]int, []corev1.Pod, bool, error) {
+	{"Pod", "pods", func(ctx context.Context, kc kubernetes.Interface, ns string, src *plankSources) (map[string]int, bool, error) {
 		items, more, err := listPods(ctx, kc, ns)
 		counts := map[string]int{}
 		for _, p := range items {
 			counts[kube.PodStatus(p)]++
 		}
-		return counts, items, more, err
+		src.pods = items
+		return counts, more, err
 	}},
-	{"Deployment", "deployments.v1.apps", func(ctx context.Context, kc kubernetes.Interface, ns string) (map[string]int, []corev1.Pod, bool, error) {
+	{"Deployment", "deployments.v1.apps", func(ctx context.Context, kc kubernetes.Interface, ns string, src *plankSources) (map[string]int, bool, error) {
 		items, more, err := listAll(ctx, func(o metav1.ListOptions) ([]appsv1.Deployment, string, error) {
 			l, err := kc.AppsV1().Deployments(ns).List(ctx, o)
 			if err != nil {
@@ -252,9 +263,10 @@ var workloadKinds = []workloadKind{
 		for _, d := range items {
 			counts[deploymentStatus(d)]++
 		}
-		return counts, nil, more, err
+		src.deployments = items
+		return counts, more, err
 	}},
-	{"StatefulSet", "statefulsets.v1.apps", func(ctx context.Context, kc kubernetes.Interface, ns string) (map[string]int, []corev1.Pod, bool, error) {
+	{"StatefulSet", "statefulsets.v1.apps", func(ctx context.Context, kc kubernetes.Interface, ns string, src *plankSources) (map[string]int, bool, error) {
 		items, more, err := listAll(ctx, func(o metav1.ListOptions) ([]appsv1.StatefulSet, string, error) {
 			l, err := kc.AppsV1().StatefulSets(ns).List(ctx, o)
 			if err != nil {
@@ -266,9 +278,10 @@ var workloadKinds = []workloadKind{
 		for _, s := range items {
 			counts[replicaStatus(s.Spec.Replicas, s.Status.ReadyReplicas)]++
 		}
-		return counts, nil, more, err
+		src.statefulSets = items
+		return counts, more, err
 	}},
-	{"DaemonSet", "daemonsets.v1.apps", func(ctx context.Context, kc kubernetes.Interface, ns string) (map[string]int, []corev1.Pod, bool, error) {
+	{"DaemonSet", "daemonsets.v1.apps", func(ctx context.Context, kc kubernetes.Interface, ns string, src *plankSources) (map[string]int, bool, error) {
 		items, more, err := listAll(ctx, func(o metav1.ListOptions) ([]appsv1.DaemonSet, string, error) {
 			l, err := kc.AppsV1().DaemonSets(ns).List(ctx, o)
 			if err != nil {
@@ -284,9 +297,10 @@ var workloadKinds = []workloadKind{
 				counts["Not ready"]++
 			}
 		}
-		return counts, nil, more, err
+		src.daemonSets = items
+		return counts, more, err
 	}},
-	{"ReplicaSet", "replicasets.v1.apps", func(ctx context.Context, kc kubernetes.Interface, ns string) (map[string]int, []corev1.Pod, bool, error) {
+	{"ReplicaSet", "replicasets.v1.apps", func(ctx context.Context, kc kubernetes.Interface, ns string, src *plankSources) (map[string]int, bool, error) {
 		items, more, err := listAll(ctx, func(o metav1.ListOptions) ([]appsv1.ReplicaSet, string, error) {
 			l, err := kc.AppsV1().ReplicaSets(ns).List(ctx, o)
 			if err != nil {
@@ -298,9 +312,10 @@ var workloadKinds = []workloadKind{
 		for _, r := range items {
 			counts[replicaStatus(r.Spec.Replicas, r.Status.ReadyReplicas)]++
 		}
-		return counts, nil, more, err
+		src.replicaSets = items
+		return counts, more, err
 	}},
-	{"Job", "jobs.v1.batch", func(ctx context.Context, kc kubernetes.Interface, ns string) (map[string]int, []corev1.Pod, bool, error) {
+	{"Job", "jobs.v1.batch", func(ctx context.Context, kc kubernetes.Interface, ns string, src *plankSources) (map[string]int, bool, error) {
 		items, more, err := listAll(ctx, func(o metav1.ListOptions) ([]batchv1.Job, string, error) {
 			l, err := kc.BatchV1().Jobs(ns).List(ctx, o)
 			if err != nil {
@@ -312,9 +327,9 @@ var workloadKinds = []workloadKind{
 		for _, j := range items {
 			counts[jobStatus(j)]++
 		}
-		return counts, nil, more, err
+		return counts, more, err
 	}},
-	{"CronJob", "cronjobs.v1.batch", func(ctx context.Context, kc kubernetes.Interface, ns string) (map[string]int, []corev1.Pod, bool, error) {
+	{"CronJob", "cronjobs.v1.batch", func(ctx context.Context, kc kubernetes.Interface, ns string, src *plankSources) (map[string]int, bool, error) {
 		items, more, err := listAll(ctx, func(o metav1.ListOptions) ([]batchv1.CronJob, string, error) {
 			l, err := kc.BatchV1().CronJobs(ns).List(ctx, o)
 			if err != nil {
@@ -333,7 +348,7 @@ var workloadKinds = []workloadKind{
 				counts["Scheduled"]++
 			}
 		}
-		return counts, nil, more, err
+		return counts, more, err
 	}},
 }
 

@@ -1533,6 +1533,11 @@ export interface Overview {
     "workloads": WorkloadStats[] | null;
 
     /**
+     * the pods of each workload; null if one of the lists they need failed or was too long
+     */
+    "planks": WorkloadPlanks[] | null;
+
+    /**
      * newest first
      */
     "warnings": WarningEvent[] | null;
@@ -1574,6 +1579,44 @@ export interface PastedContext {
      * a direct connection, with the credentials from the text
      */
     "input": SaveInput;
+}
+
+/**
+ * PlankGroup counts the pods of a workload that are alike.
+ */
+export interface PlankGroup {
+    /**
+     * of an earlier version of the pod template
+     */
+    "old": boolean;
+
+    /**
+     * one of the plank states
+     */
+    "state": string;
+    "reason"?: string;
+    "count": number;
+
+    /**
+     * the names of the first maxPlankNames
+     */
+    "pods": string[] | null;
+}
+
+/**
+ * Planks are the pods behind each Deployment, StatefulSet and DaemonSet: which
+ * run the version that is being rolled out, which an older one, and which do not work.
+ */
+export interface Planks {
+    /**
+     * null when truncated: pods that were not read would look missing
+     */
+    "workloads": WorkloadPlanks[] | null;
+
+    /**
+     * some list hit maxOverviewItems
+     */
+    "truncated"?: boolean;
 }
 
 /**
@@ -2169,6 +2212,19 @@ export interface WorkloadLogStatus {
      * why pods cannot be listed or a log cannot be read; it is tried again
      */
     "error"?: string;
+}
+
+/**
+ * WorkloadPlanks are the pods of one workload.
+ */
+export interface WorkloadPlanks {
+    "kind": string;
+    "resource": string;
+    "namespace": string;
+    "name": string;
+    "desired": number;
+    "ready": number;
+    "groups": PlankGroup[] | null;
 }
 
 /**
