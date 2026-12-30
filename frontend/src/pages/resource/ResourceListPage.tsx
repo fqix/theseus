@@ -1,6 +1,6 @@
 // A resource type as a live table: namespace (one, several or all) and label
-// filters, refreshed by a watch; columns sort on click and can be chosen, with
-// more of them than kubectl shows by default; rows open in the
+// filters, refreshed by a watch; columns sort on click and can be chosen, and
+// those of kubectl get -o wide are shown while there is room; rows open in the
 // details drawer, have a context menu and can be picked for a batch delete.
 // Pods and nodes get live CPU and memory columns when metrics-server runs.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,7 +48,8 @@ import { ObjectDrawer, canDiagnose, hasLogs, RESTARTABLE, SCALABLE } from "@/pag
 import { DiagnoseDialog } from "@/pages/object/DiagnoseDialog";
 import { cn } from "@/utils";
 import { ColumnPicker } from "./ColumnPicker";
-import { availableColumns, isShown, loadColumns, orderColumns, saveColumns, type ColumnSettings, type TableColumns } from "@/utils/columns";
+import { useColumnRoom } from "./useColumnRoom";
+import { availableColumns, isOptional, loadColumns, orderColumns, saveColumns, type ColumnSettings, type TableColumns } from "@/utils/columns";
 import { cellTone, formatBytes, formatCores, targetKey, TONE_TEXT, type DrawerTab, type ObjectTarget } from "@/utils/k8s";
 import { isReadOnly, readOnlyReason } from "@/utils/connection";
 import { interceptOf } from "@/utils/intercept";
@@ -101,9 +102,8 @@ export function ResourceListPage(props: {
   const [labelInput, setLabelInput] = useState("");
   const [labels, setLabels] = useState("");
   const [filter, setFilter] = useState("");
-  const [table, setTable] = useState<(TableColumns & { kind: string; rows: Row[]; more: boolean; withWide: boolean }) | null>(null);
+  const [table, setTable] = useState<(TableColumns & { kind: string; rows: Row[]; more: boolean; query: string }) | null>(null); // query: the filters it was loaded with
   const [columnSettings, setColumnSettings] = useState(() => loadColumns(resource));
-  const [choosing, setChoosing] = useState(false); // the column picker is open and lists the wide columns too
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [live, setLive] = useState(false);
@@ -148,7 +148,7 @@ export function ResourceListPage(props: {
   }, [conn.id, props.namespaced]);
 
   // the columns to request; a ref, as other columns are no reason for a new watch
-  const extra = { wide: choosing || columnSettings.shown.length > 0, labels: columnSettings.labels };
+  const extra = { wide: true, labels: columnSettings.labels };
   const extraRef = useRef(extra);
   extraRef.current = extra;
   const requested = useRef(extra); // by the last load
@@ -168,7 +168,7 @@ export function ResourceListPage(props: {
         columns: widest.columns ?? [],
         wide: widest.wide ?? [],
         labels: extra.labels,
-        withWide: extra.wide,
+        query: `${scopeKey} ${labels}`,
         kind: widest.kind,
         more: parts.some((p) => p.more),
         rows: parts.flatMap((p) => (p.rows ?? []).map((r) => ({ namespace: r.namespace, name: r.name, cells: r.cells ?? [] }))),
@@ -224,9 +224,8 @@ export function ResourceListPage(props: {
 
   // load again for columns the table lacks
   useEffect(() => {
-    const { wide, labels: had } = requested.current;
-    if ((extra.wide && !wide) || extra.labels.some((l) => !had.includes(l))) void load();
-  }, [extra.wide, extra.labels, load]);
+    if (extra.labels.some((l) => !requested.current.labels.includes(l))) void load();
+  }, [extra.labels, load]);
 
   // live usage for pods and nodes, refreshed with the list and every 30s
   const loadUsage = useCallback(async () => {
@@ -281,7 +280,20 @@ export function ResourceListPage(props: {
   const showUsage = !!usage?.available;
   const showGPUs = gpus.size > 0;
   const allColumns = useMemo(() => availableColumns(table, [...(showUsage ? ["CPU", "Memory"] : []), ...(showGPUs ? ["GPU"] : [])], columnSettings.labels), [table, showUsage, showGPUs, columnSettings.labels]);
-  const columns = useMemo(() => orderColumns(allColumns, columnSettings).filter((c, i) => i === 0 || isShown(c, columnSettings)), [allColumns, columnSettings]);
+  const showNS = props.namespaced && scope.length !== 1;
+  // the columns the user wants, and the wide ones that say something about any row
+  const candidates = useMemo(
+    () =>
+      orderColumns(allColumns, columnSettings).filter(
+        (c, i) => i === 0 || (isOptional(c, columnSettings) ? table?.rows.some((r) => !["", "<none>"].includes(r.cells[c.cell] ?? "")) : !columnSettings.hidden.includes(c.key)),
+      ),
+    [allColumns, columnSettings, table],
+  );
+  // not the one the list is sorted by, or the rows would change places when it goes
+  const optional = candidates.filter((c, i) => i > 0 && c.key !== sort?.col && isOptional(c, columnSettings)).map((c) => c.key);
+  const fixed = candidates.filter((c) => !optional.includes(c.key)).map((c) => c.key);
+  const { box, noRoom } = useColumnRoom([table?.query, showNS, ...fixed].join(), optional);
+  const columns = useMemo(() => candidates.filter((c) => !noRoom.includes(c.key)), [candidates, noRoom]);
   const changeColumns = (s: ColumnSettings) => {
     setColumnSettings(s);
     saveColumns(resource, s);
@@ -309,7 +321,6 @@ export function ResourceListPage(props: {
     return sort.desc ? sorted.reverse() : sorted;
   }, [table, filter, sort, columns, usageOf, gpus]);
 
-  const showNS = props.namespaced && scope.length !== 1;
   const selected = drawer.length > 0 ? targetKey(drawer[0]) : "";
   const kind = table?.kind ?? "";
   const target = (r: Row, tab?: DrawerTab): ObjectTarget => ({ resource, kind, namespace: r.namespace, name: r.name, tab });
@@ -327,7 +338,7 @@ export function ResourceListPage(props: {
     });
 
   const header = (label: string, col: string, title?: string) => (
-    <th key={col} title={title} className="px-3 py-2 font-semibold whitespace-nowrap">
+    <th key={col} title={title} data-optional={optional.includes(col) ? col : undefined} className="px-3 py-2 font-semibold whitespace-nowrap">
       <button className="flex items-center gap-1 transition-colors hover:text-foreground" onClick={() => toggleSort(col)}>
         {label}
         {sort?.col === col && (sort.desc ? <ArrowDownIcon className="size-3 text-primary" /> : <ArrowUpIcon className="size-3 text-primary" />)}
@@ -382,7 +393,7 @@ export function ResourceListPage(props: {
               </Button>
             </>
           )}
-          <ColumnPicker columns={allColumns} settings={columnSettings} wideKnown={!!table?.withWide} loading={!table?.withWide && !error} onChange={changeColumns} onOpenChange={setChoosing} />
+          <ColumnPicker columns={allColumns} shown={columns} settings={columnSettings} onChange={changeColumns} />
           <Tip label={readOnly ? readOnlyReason(conn) : t("resource.list.applyTip")}>
             <span>
               <Button variant="outline" size="xs" disabled={readOnly} onClick={() => setApplying(true)}>
@@ -417,7 +428,7 @@ export function ResourceListPage(props: {
       {/* the drawer is beside the list and its footer, down to the bottom */}
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div ref={box} className="min-h-0 flex-1 overflow-auto">
             {table && (
               <table className="w-full text-[13px]">
                 <thead className="sticky top-0 z-10 bg-muted/45 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase backdrop-blur-md shadow-[0_1px_0_var(--border)]">

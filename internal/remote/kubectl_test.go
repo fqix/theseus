@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -126,7 +127,7 @@ func TestKubectlErrors(t *testing.T) {
 }
 
 func TestKubectlTable(t *testing.T) {
-	pods := `case "$*" in *custom-columns*) echo 'kube-sys  dns-1  u1,u2'; echo 'web  b  <none>'; exit;; esac
+	pods := `case "$*" in *custom-columns*) echo 'kube-sys  dns-1  u1,u2  u2  ReplicaSet  dns  map[app:dns empty: x/y:z]'; echo 'web  b  <none>    <none>'; exit;; esac
 cat <<'E'
 NAMESPACE   NAME    READY   NOMINATED NODE   RESTARTS      AGE
 kube-sys    dns-1   1/1     <none>           1 (3d ago)    5d
@@ -164,7 +165,8 @@ E`
 		t.Errorf("row 1: %q", got)
 	}
 	var m metav1.PartialObjectMetadata
-	if err := json.Unmarshal(tbl.Rows[0].Object.Raw, &m); err != nil || m.Namespace != "kube-sys" || m.Name != "dns-1" || len(m.OwnerReferences) != 2 || m.OwnerReferences[1].UID != "u2" {
+	if err := json.Unmarshal(tbl.Rows[0].Object.Raw, &m); err != nil || m.Namespace != "kube-sys" || m.Name != "dns-1" || len(m.OwnerReferences) != 2 || m.OwnerReferences[1].UID != "u2" ||
+		metav1.GetControllerOfNoCopy(&m) == nil || metav1.GetControllerOfNoCopy(&m).Name != "dns" || !maps.Equal(m.Labels, map[string]string{"app": "dns", "empty": "", "x/y": "z"}) {
 		t.Errorf("metadata %+v %v", m, err)
 	}
 	if rest := read("/api/v1/pods?limit=2&continue=" + tbl.Continue); len(rest.Rows) != 1 || rest.Rows[0].Cells[0] != "b" || rest.Continue != "" {
@@ -317,7 +319,7 @@ func TestKubectlDiscovery(t *testing.T) {
 func TestKubectlWithConfig(t *testing.T) {
 	dir := t.TempDir()
 	k, args := fakeKubectl(t, model.KubectlTarget{}, `cat /dev/stdin >> '`+dir+`/config'; echo >> '`+dir+`/config'
-case "$*" in *--raw=*) echo '{"kind":"PodList"}';; *custom-columns*) echo 'd  p  u1';; *) echo 'NAME   READY'; echo 'p      1/1';; esac`)
+case "$*" in *--raw=*) echo '{"kind":"PodList"}';; *custom-columns*) echo 'd  p  u1  <none>  <none>  <none>  <none>';; *) echo 'NAME   READY'; echo 'p      1/1';; esac`)
 	const config = "token: \"it's $(secret) %s\"\nx: 1"
 	k = NewKubectlWithConfig(k.ssh, []byte(config))
 	read := func() string {

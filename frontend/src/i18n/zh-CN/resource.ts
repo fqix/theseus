@@ -37,7 +37,7 @@ export const resource: Messages["resource"] = {
     button: "列",
     wide: "宽列",
     label: "label",
-    loading: "正在加载更多列…",
+    wideHint: "宽列在放得下时自动显示。勾选后始终显示，取消勾选后不再显示。",
     noWide: "除 label 外，这个类型没有更多列。",
     labelPlaceholder: "label key，例如 app",
     addLabel: "添加",

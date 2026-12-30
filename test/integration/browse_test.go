@@ -215,14 +215,14 @@ func testColumns(ctx context.Context, t *testing.T, b *service.BrowseService, co
 	}
 	wide := service.ExtraColumns{Wide: true, Labels: []string{"k8s-app", "theseus.example.com/none"}}
 	v, cols := list("pods", "kube-system", wide)
-	if cols != "name|ready|status|restarts|age|ip|node|nominated node|readiness gates|k8s-app|theseus.example.com/none" || fmt.Sprint(v.Wide) != "[5 6 7 8]" {
+	if cols != "name|ready|status|restarts|age|ip|node|nominated node|readiness gates|controlled by|labels|k8s-app|theseus.example.com/none" || fmt.Sprint(v.Wide) != "[5 6 7 8 9 10]" {
 		t.Errorf("wide pods: columns %s, wide %v", cols, v.Wide)
 	}
 	found := false
 	for _, r := range v.Rows {
 		if r.Name == pod {
 			found = true
-			if r.Cells[0] != pod || strings.Count(r.Cells[5], ".") != 3 || r.Cells[6] == "" || r.Cells[9] != "kube-dns" || r.Cells[10] != "" {
+			if r.Cells[0] != pod || strings.Count(r.Cells[5], ".") != 3 || r.Cells[6] == "" || !strings.HasPrefix(r.Cells[9], "ReplicaSet/coredns-") || !strings.HasPrefix(r.Cells[10], "k8s-app=kube-dns,") || r.Cells[11] != "kube-dns" || r.Cells[12] != "" {
 				t.Errorf("wide pod: %q", r.Cells)
 			}
 		}
@@ -236,8 +236,8 @@ func testColumns(ctx context.Context, t *testing.T, b *service.BrowseService, co
 	if v, cols := list("nodes", "", wide); !strings.Contains(cols, "|internal-ip|") || len(v.Wide) == 0 || len(v.Rows) == 0 {
 		t.Errorf("wide nodes: columns %s, wide %v", cols, v.Wide)
 	}
-	// no wide columns, and none at all where there is no table
-	if v, cols := list("configmaps", "kube-system", wide); !strings.HasPrefix(cols, "name|data|age|") || len(v.Wide) != 0 {
+	// only those from the metadata, and none at all where there is no table
+	if v, cols := list("configmaps", "kube-system", wide); !strings.HasPrefix(cols, "name|data|age|controlled by|labels|") || len(v.Wide) != 2 {
 		t.Errorf("wide configmaps: columns %s, wide %v", cols, v.Wide)
 	}
 	if v, cols := list("pods.v1beta1.metrics.k8s.io", "kube-system", wide); !strings.HasSuffix(cols, "|k8s-app|theseus.example.com/none") || !hasRow(v, pod) {

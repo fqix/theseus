@@ -23,7 +23,7 @@ func TestTableViewExtraColumns(t *testing.T) {
 		// a wide column need not be the last one
 		ColumnDefinitions: []metav1.TableColumnDefinition{{Name: "Name"}, {Name: "IP", Priority: 1}, {Name: "Age"}, {Name: "Node", Priority: 1}},
 		Rows: []metav1.TableRow{
-			row(`{"namespace":"web","name":"a","labels":{"app":"x"}}`, "a", "10.0.0.1", "5d", "n1"),
+			row(`{"namespace":"web","name":"a","labels":{"tier":"db","app":"x"},"ownerReferences":[{"kind":"Node","name":"n1"},{"kind":"ReplicaSet","name":"a-1","controller":true}]}`, "a", "10.0.0.1", "5d", "n1"),
 			row(`{"namespace":"web","name":"b"}`, "b", nil, "2h", "n2"),
 		},
 	}
@@ -35,9 +35,9 @@ func TestTableViewExtraColumns(t *testing.T) {
 		cells [2]string
 	}{
 		"default":         {ExtraColumns{}, "Name|Age", nil, [2]string{"a|5d", "b|2h"}},
-		"wide":            {ExtraColumns{Wide: true}, "Name|IP|Age|Node", []int{1, 3}, [2]string{"a|10.0.0.1|5d|n1", "b|<none>|2h|n2"}},
-		"labels":          {ExtraColumns{Labels: []string{"app", "tier"}}, "Name|Age|app|tier", nil, [2]string{"a|5d|x|", "b|2h||"}},
-		"wide and labels": {ExtraColumns{Wide: true, Labels: []string{"app"}}, "Name|IP|Age|Node|app", []int{1, 3}, [2]string{"a|10.0.0.1|5d|n1|x", "b|<none>|2h|n2|"}},
+		"wide":            {ExtraColumns{Wide: true}, "Name|IP|Age|Node|Controlled By|Labels", []int{1, 3, 4, 5}, [2]string{"a|10.0.0.1|5d|n1|ReplicaSet/a-1|app=x,tier=db", "b|<none>|2h|n2|<none>|<none>"}},
+		"labels":          {ExtraColumns{Labels: []string{"app", "none"}}, "Name|Age|app|none", nil, [2]string{"a|5d|x|", "b|2h||"}},
+		"wide and labels": {ExtraColumns{Wide: true, Labels: []string{"app"}}, "Name|IP|Age|Node|Controlled By|Labels|app", []int{1, 3, 4, 5}, [2]string{"a|10.0.0.1|5d|n1|ReplicaSet/a-1|app=x,tier=db|x", "b|<none>|2h|n2|<none>|<none>|"}},
 	} {
 		v := tableView(tbl, r, nil, tc.extra)
 		if strings.Join(v.Columns, "|") != tc.cols || !slices.Equal(v.Wide, tc.wide) {
@@ -48,6 +48,10 @@ func TestTableViewExtraColumns(t *testing.T) {
 				t.Errorf("%s: row %d is %q, want %q", name, i, got, want)
 			}
 		}
+	}
+	// an empty table of an ssh-kubectl connection has no columns at all
+	if v := tableView(&metav1.Table{}, r, nil, ExtraColumns{Wide: true}); len(v.Columns) != 0 || len(v.Wide) != 0 {
+		t.Errorf("empty: columns %q, wide %v", v.Columns, v.Wide)
 	}
 }
 

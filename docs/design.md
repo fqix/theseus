@@ -254,7 +254,7 @@ type SavedForward struct {
 | 项 | 做法 |
 |---|---|
 | 普通 GET | `kubectl --context <ctx> get --raw <路径>`；日志、指标、OpenAPI、Prometheus 的 service proxy 都走这条路 |
-| 表格 | `--raw` 不能带 `Accept: …as=Table`，所以执行普通的 `kubectl get`，按表头位置切列，再拼回 `Table`。行里的元数据只有名字、namespace 和 owner 的 UID（同一会话里再执行一次 `kubectl get -o custom-columns` 取得，「相关对象」靠它过滤）。没有 NAME 列的（events）退回普通列表。要宽列时加 `-o wide`，它的输出不标明哪些是宽列，所以同一会话里再执行一次默认的 `kubectl get`，多出来的就是；要 label 列时加 `--label-columns`，值放进行的元数据。请求用 context（`remote.WithTableColumns`）告诉 transport 要哪些，HTTP 请求本身不变 |
+| 表格 | `--raw` 不能带 `Accept: …as=Table`，所以执行普通的 `kubectl get`，按表头位置切列，再拼回 `Table`。行里的元数据只有名字、namespace、owner 的 UID（控制器还有 kind 和名字）和 label（同一会话里再执行一次 `kubectl get -o custom-columns` 取得，「相关对象」靠 UID 过滤）。没有 NAME 列的（events）退回普通列表。要宽列时加 `-o wide`，它的输出不标明哪些是宽列，所以同一会话里再执行一次默认的 `kubectl get`，多出来的就是；要 label 列时加 `--label-columns`，值放进行的元数据。请求用 context（`remote.WithTableColumns`）告诉 transport 要哪些，HTTP 请求本身不变 |
 | 条数上限 | `kubectl get` 没有上限：表格先取全量，再在本机截断 |
 | watch、跟随日志 | 输出边来边转发。kubectl 在有数据前没有输出，所以 3 秒内没报错就当作已开始。watch 加 `timeoutSeconds=300`，ssh 断开后远端进程最多再留 5 分钟 |
 | API 发现 | 打开 ssh 会话比执行 kubectl 慢几倍，而发现文档有几十份：收到 `/apis` 的结果后，分 6 个会话批量取回各组的文档，每份只用一次，再次查询仍是最新的 |
@@ -487,10 +487,12 @@ namespace / 资源类型命中限制 ──▶ DENIED
 - 语法高亮：历史版本的 Pod 模板用只读的 YAML 编辑器。ConfigMap 和显示出来的 Secret 值，键名以 `.yaml`、`.yml`、`.json`、`.toml` 结尾的上色（`components/common/HighlightedText.tsx`）：只借用 Monaco 的分词，不建编辑器，也不标语法错误，因为值可能是模板；超过 5 万字符的不上色。Monaco 没有 TOML，分词规则在 `utils/monaco.ts`。差异（`DiffView`：历史版本、回滚、编辑、apply、Helm、AI 对话的确认）也按 YAML 上色，增删行保留底色和红绿的行首符号；每个差异块按 `@@` 里的行数切出来，新旧两侧分开分词，免得一侧没闭合的括号带歪另一侧。
 - 复制按钮（`frontend/src/components/common/Copy.tsx`）：抽屉里这些内容旁边有复制按钮：对象名称和 namespace，Pod 的 Node、Pod IP、Host IP，Node 的各个地址，Service 的 Cluster IP、外部 IP、负载均衡器地址，Ingress 的地址和 host，Endpoints / EndpointSlice 的各个地址，容器镜像（Pod 和工作负载的 Pod 模板），ConfigMap 每个 key 的值（折叠时也复制完整内容，`binaryData` 不加）。有多个地址时各有一个按钮。点击后图标变成对勾 1.5 秒，端口转发地址和 theseus-mcp 注册命令的复制按钮也一样；剪贴板走 Wails 的 `Clipboard`。Secret 的值不加按钮。
   - Service 的端口表多一列「集群内地址」`<name>.<namespace>.svc:<port>`，不带集群域名（前端不知道它是不是 `cluster.local`）。headless Service 的名称直接解析到 Pod，不经过端口转换，所以用 `targetPort`；它是端口名时这里不知道端口号，只给主机名。
-- 选择列（`frontend/src/utils/columns.ts`、`pages/resource/ColumnPicker.tsx`）：列表工具栏的「列」菜单可以隐藏默认列、调整顺序、显示宽列（服务端 Table 里 `priority > 0` 的列，等于 `kubectl get -o wide`，含 CRD 的 `additionalPrinterColumns`），也可以按 label key 加列（等于 `kubectl get -L`）。第一列（一般是 Name，events 是 Last Seen）固定，Namespace 列仍按所选 namespace 自动显示，CPU / 内存 / GPU 列有数据时才出现在菜单里。
+- 选择列（`frontend/src/utils/columns.ts`、`pages/resource/ColumnPicker.tsx`）：列表工具栏的「列」菜单可以隐藏列、调整顺序、固定显示宽列（服务端 Table 里 `priority > 0` 的列，等于 `kubectl get -o wide`，含 CRD 的 `additionalPrinterColumns`），也可以按 label key 加列（等于 `kubectl get -L`）。第一列（一般是 Name，events 是 Last Seen）固定，Namespace 列仍按所选 namespace 自动显示，CPU / 内存 / GPU 列有数据时才出现在菜单里。
+  - 没有手动选过的宽列在放得下时自动显示（2026-12-30，`pages/resource/useColumnRoom.ts`）：窗口变宽时增加，变窄或打开详情抽屉时收起，不会因为它们出现横向滚动；按列的顺序逐个放，放不下的跳过。正在排序的列不收起。所有行都是空或 `<none>` 的宽列不自动显示（如 Pod 的 Nominated Node）。在菜单里勾选后始终显示，取消勾选后不再显示，恢复默认则回到自动。
+  - 另有两个我们加的宽列 Controlled By（控制器的 `Kind/名字`）和 Labels（同 `--show-labels`），取自行里的元数据，所以 ConfigMap、Secret、Namespace、自定义资源等没有宽列的类型也有，不增加请求；排在集群给的列之后。
   - 设置按资源类型存在 localStorage（`theseus.columns`，不分版本，所有连接共用），只记与默认的差别，恢复默认就删除。列名忽略大小写，因为 ssh-kubectl 从打印的大写表头还原，`IP` 会变成 `Ip`；集群没有的列不显示，但设置和顺序保留。
-  - 数据：`BrowseService.List` 的 `ExtraColumns`。API server 总是返回宽列和带 label 的元数据，所以 direct 和 ssh-tunnel 不增加请求；前端只在显示了宽列或打开菜单时才要宽列。改列不重开 watch，只在表里缺这些列时重新读一次列表。排序记列的 key 而不是位置，正在排序的列被隐藏后就不排序。
-  - 没有服务端 Table 的类型（如 metrics.k8s.io）和 ssh-kubectl 的 events 没有宽列，label 列可用。关联对象的表格和 MCP 的输出不受影响。没有做：annotation 列、JSONPath 列、列宽调整。
+  - 数据：`BrowseService.List` 的 `ExtraColumns`。API server 总是返回宽列和带 label 的元数据，所以 direct 和 ssh-tunnel 不增加请求；前端总是要宽列，ssh-kubectl 每次读列表因此在同一会话里多执行一次 `kubectl get`。改列不重开 watch，只在表里缺某个 label 列时重新读一次列表。排序记列的 key 而不是位置，正在排序的列被隐藏后就不排序。
+  - 没有服务端 Table 的类型（如 metrics.k8s.io）和 ssh-kubectl 的 events 没有宽列（包括这两列），label 列可用。关联对象的表格和 MCP 的输出不受影响。没有做：annotation 列、JSONPath 列、列宽调整。
 - 实时用量（metrics-server，`BrowseService.Usage` / `ContainerUsage`）：Pod、Node 列表加 CPU / 内存列（Node 带占 allocatable 的比例），Pod 详情显示整体和每个容器的用量，Node 详情显示占 allocatable 的比例，概览页加「Usage」环。读不到 metrics API（没装 metrics-server、无权限）时 `available=false`，界面隐藏这些内容，不算错误。每 30 秒刷新，列表变化时最多 10 秒刷新一次。
 - exec 终端：Pod 抽屉的 Shell 标签（xterm.js），可选容器；默认命令先找 bash，没有就用 sh；输出每 20ms 合并成一个事件（base64）推给前端；切换标签不断开，Reconnect 重建。生产连接禁用。
 - 调试容器（`internal/service/debug.go`，`BrowseService.StartDebug`）：Pod 抽屉的 Debug 按钮和列表右键菜单，往运行中的 Pod 加一个临时容器（ephemeral container），在终端面板里打开它的 shell，用于没有 shell 的镜像，相当于 `kubectl debug -it --target`。

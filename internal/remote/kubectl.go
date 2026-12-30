@@ -525,7 +525,7 @@ func tableColumnsOf(ctx context.Context) TableColumns {
 
 // table runs kubectl get and turns what it prints back into a Table. kubectl
 // has no limit, so the rows are cut here, with continue tokens of our own.
-// A second run gets the owners of the objects, which Theseus finds related ones by.
+// A second run gets the metadata Theseus uses: owners, to find related objects by, and labels.
 // For the wide columns there is a third: only a comparison with the default
 // output tells which ones they are.
 // It returns nil, nil when the output does not name the objects (events).
@@ -537,7 +537,7 @@ func (k *Kubectl) table(req *http.Request, args []string, from, limit int, extra
 	if len(extra.Labels) > 0 {
 		more = append(more, "--label-columns="+strings.Join(extra.Labels, ","))
 	}
-	runs := [][]string{append(more, args...), append([]string{ownerColumns, "--no-headers"}, args...)}
+	runs := [][]string{append(more, args...), append([]string{metaColumns, "--no-headers"}, args...)}
 	if extra.Wide {
 		runs = append(runs, args)
 	}
@@ -552,7 +552,7 @@ func (k *Kubectl) table(req *http.Request, args []string, from, limit int, extra
 		}
 		all = all || a == "--all-namespaces"
 	}
-	tbl, ok := parseTable(string(outs[0]), ns, all, parseOwners(string(outs[1])), extra.Labels)
+	tbl, ok := parseTable(string(outs[0]), ns, all, parseMeta(string(outs[1])), extra.Labels)
 	if !ok {
 		return nil, nil
 	}
@@ -574,24 +574,44 @@ func (k *Kubectl) table(req *http.Request, args []string, from, limit int, extra
 	return response(req, http.StatusOK, "application/json", io.NopCloser(bytes.NewReader(body))), nil
 }
 
-const ownerColumns = "--output=custom-columns=N:.metadata.namespace,O:.metadata.name,U:.metadata.ownerReferences[*].uid"
+const metaColumns = "--output=custom-columns=N:.metadata.namespace,O:.metadata.name,U:.metadata.ownerReferences[*].uid," +
+	"I:.metadata.ownerReferences[?(@.controller==true)].uid,K:.metadata.ownerReferences[?(@.controller==true)].kind," +
+	"C:.metadata.ownerReferences[?(@.controller==true)].name,L:.metadata.labels"
 
-// parseOwners reads the output of ownerColumns: the UIDs of the owners by namespace/name.
-func parseOwners(out string) map[string][]metav1.OwnerReference {
-	owners := map[string][]metav1.OwnerReference{}
+// parseMeta reads the output of metaColumns: owners and labels by namespace/name.
+// Of the owners, only the controller has more than its UID.
+func parseMeta(out string) map[string]metav1.ObjectMeta {
+	metas := map[string]metav1.ObjectMeta{}
 	for line := range strings.Lines(out) {
 		f := strings.Fields(line)
-		if len(f) != 3 || f[2] == "<none>" {
+		if len(f) < 7 {
 			continue
 		}
 		if f[0] == "<none>" { // cluster-scoped
 			f[0] = ""
 		}
-		for uid := range strings.SplitSeq(f[2], ",") {
-			owners[f[0]+"/"+f[1]] = append(owners[f[0]+"/"+f[1]], metav1.OwnerReference{UID: types.UID(uid)})
+		var m metav1.ObjectMeta
+		if f[2] != "<none>" {
+			for uid := range strings.SplitSeq(f[2], ",") {
+				ref := metav1.OwnerReference{UID: types.UID(uid)}
+				if uid == f[3] {
+					yes := true
+					ref.Kind, ref.Name, ref.Controller = f[4], f[5], &yes
+				}
+				m.OwnerReferences = append(m.OwnerReferences, ref)
+			}
 		}
+		// printed as map[key:value key:value]; neither can contain a space or a colon
+		if l, ok := strings.CutPrefix(strings.Join(f[6:], " "), "map["); ok {
+			m.Labels = map[string]string{}
+			for _, kv := range strings.Fields(strings.TrimSuffix(l, "]")) {
+				k, v, _ := strings.Cut(kv, ":")
+				m.Labels[k] = v
+			}
+		}
+		metas[f[0]+"/"+f[1]] = m
 	}
-	return owners
+	return metas
 }
 
 // columnGap separates the headers of kubectl's columns; a header itself has
@@ -616,7 +636,7 @@ func markWide(cols, defaults []metav1.TableColumnDefinition) {
 // parseTable reads the aligned columns kubectl prints, by the position of their
 // headers: cells may be empty or contain spaces. The last columns are those of
 // labels, which go to the metadata. ok is false without a NAME column.
-func parseTable(out, ns string, allNamespaces bool, owners map[string][]metav1.OwnerReference, labels []string) (tbl *metav1.Table, ok bool) {
+func parseTable(out, ns string, allNamespaces bool, metas map[string]metav1.ObjectMeta, labels []string) (tbl *metav1.Table, ok bool) {
 	tbl = &metav1.Table{Kind: "Table", APIVersion: "meta.k8s.io/v1",
 		ColumnDefinitions: []metav1.TableColumnDefinition{}, Rows: []metav1.TableRow{}}
 	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
@@ -658,7 +678,8 @@ func parseTable(out, ns string, allNamespaces bool, owners map[string][]metav1.O
 		if first == 1 {
 			meta.Namespace = cells[0]
 		}
-		meta.OwnerReferences = owners[meta.Namespace+"/"+meta.Name]
+		known := metas[meta.Namespace+"/"+meta.Name]
+		meta.OwnerReferences, meta.Labels = known.OwnerReferences, known.Labels
 		for i, l := range labels {
 			if v := cells[last+i]; v != "" {
 				if meta.Labels == nil {

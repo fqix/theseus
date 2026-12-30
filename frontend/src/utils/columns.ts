@@ -6,8 +6,8 @@ const COLUMNS_KEY = "theseus.columns";
 
 /** What the user changed for a resource type; columns are named by their keys. */
 export interface ColumnSettings {
-  hidden: string[]; // of the columns shown by default
-  shown: string[]; // of the wide ones, which are not
+  hidden: string[]; // never shown
+  shown: string[]; // of the wide ones, which otherwise are only while there is room
   labels: string[]; // a column for each, by label key
   order: string[]; // may name columns this cluster does not have; empty is the natural order
 }
@@ -66,14 +66,15 @@ export function orderColumns(columns: Column[], s: ColumnSettings): Column[] {
   return [first, ...rest.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))];
 }
 
-export function isShown(c: Column, s: ColumnSettings): boolean {
-  return c.kind === "wide" ? s.shown.includes(c.key) : !s.hidden.includes(c.key);
+/** Whether the column is a wide one the user has not chosen to show or hide. */
+export function isOptional(c: Column, s: ColumnSettings): boolean {
+  return c.kind === "wide" && !s.shown.includes(c.key) && !s.hidden.includes(c.key);
 }
 
-export function toggleColumn(c: Column, s: ColumnSettings): ColumnSettings {
-  const field = c.kind === "wide" ? "shown" : "hidden";
-  const keys = s[field];
-  return { ...s, [field]: keys.includes(c.key) ? keys.filter((k) => k !== c.key) : [...keys, c.key] };
+export function showColumn(c: Column, s: ColumnSettings, show: boolean): ColumnSettings {
+  const without = (keys: string[]) => keys.filter((k) => k !== c.key);
+  if (!show) return { ...s, shown: without(s.shown), hidden: [...without(s.hidden), c.key] };
+  return { ...s, shown: c.kind === "wide" ? [...without(s.shown), c.key] : s.shown, hidden: without(s.hidden) };
 }
 
 /** Moves a column one place among the ones there are; those of other clusters keep theirs. */

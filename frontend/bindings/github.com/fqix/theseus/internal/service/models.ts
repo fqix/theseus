@@ -954,7 +954,7 @@ export interface ExecRequest {
  */
 export interface ExtraColumns {
     /**
-     * those of kubectl get -o wide
+     * those of kubectl get -o wide, and metaColumns
      */
     "wide": boolean;
 
@@ -1842,7 +1842,7 @@ export interface TableView {
     "columns": string[] | null;
 
     /**
-     * indexes of the columns that kubectl shows only with -o wide
+     * indexes of the columns kubectl shows only with -o wide, and of metaColumns
      */
     "wide": number[] | null;
     "rows": TableRow[] | null;

@@ -35,7 +35,7 @@ export const resource = {
     button: "Columns",
     wide: "wide",
     label: "label",
-    loading: "Loading more columns…",
+    wideHint: "Wide columns are shown while there is room. Tick one to always show it, clear it to never show it.",
     noWide: "There are no more columns for this type besides labels.",
     labelPlaceholder: "label key, e.g. app",
     addLabel: "Add",
