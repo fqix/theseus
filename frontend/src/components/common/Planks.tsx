@@ -1,6 +1,6 @@
 // The ship of Theseus: a workload is a row of planks, one for each pod, and a
 // rollout replaces them while the workload stays. Whole planks run the version
-// being rolled out, grained ones an older version; a sprung plank does not work.
+// being rolled out, pale ones an older version; a sprung plank does not work.
 import { memo, useEffect, useRef, useState } from "react";
 import { BrowseService, type ConnectionView, type PlankGroup, type WorkloadPlanks } from "@/api";
 import { t, useT, type MessageKey } from "@/i18n";
@@ -62,7 +62,7 @@ export const Planks = memo(function Planks(props: { w: WorkloadPlanks; max: numb
   if (groups.length === 0 && missing === 0) return <span className="block h-px w-12 bg-muted-foreground/60" role="img" aria-label={t("planks.none")} />;
   return (
     <span className="inline-flex items-center gap-2 align-middle">
-      <span role="img" aria-label={label} title={label} className="inline-flex gap-[2px]">
+      <span role="img" aria-label={label} title={label} className="inline-flex gap-[3px]">
         {groups.flatMap((g, i) =>
           Array.from({ length: Math.ceil(g.count / each) }, (_, j) => (
             <span

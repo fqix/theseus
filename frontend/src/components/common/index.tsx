@@ -98,12 +98,13 @@ export function StatusText({ tone, children }: { tone: Tone; children: ReactNode
   );
 }
 
-/** Marks what belongs to production: the same wherever it appears. */
-export function ProductionBadge({ small, children }: { small?: boolean; children?: ReactNode }) {
+/** Marks what belongs to production: the same wherever it appears, with the lock alone where the word is already near and names need the room. */
+export function ProductionBadge({ small, lockOnly, children }: { small?: boolean; lockOnly?: boolean; children?: ReactNode }) {
   useT();
+  const label = children ?? t("shell.sidebar.prod");
   return (
-    <Badge variant="production" className={cn(small && "gap-0.5 px-1 py-0 text-[10px] leading-4 [&>svg]:size-2.5")}>
-      <LockIcon strokeWidth={2.5} /> {children ?? t("shell.sidebar.prod")}
+    <Badge variant="production" className={cn(small && "gap-0.5 px-1 py-0 text-[10px] leading-4 [&>svg]:size-2.5", lockOnly && "py-[3px]")} title={lockOnly ? t("shell.sidebar.prodReadOnly") : undefined}>
+      <LockIcon strokeWidth={2.5} /> {lockOnly ? <span className="sr-only">{label}</span> : label}
     </Badge>
   );
 }

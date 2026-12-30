@@ -173,41 +173,45 @@
 }
 
 /* A plank stands for a pod (see components/common/Planks.tsx). The states differ
-   in shape as well as in color: whole, grained, half fitted, an empty frame, sprung. */
+   in shape as well as in color: whole, pale with a seam, half fitted, an empty frame, sprung. */
 .plank {
-  width: 9px;
-  height: 16px;
+  --plank-tone: var(--plank);
+  width: 8px;
+  height: 14px;
   flex: none;
-  border-radius: 1.5px;
+  border-radius: 2.5px;
 }
 .plank-wide {
-  width: 13px;
+  width: 12px;
+}
+.plank-old {
+  --plank-tone: color-mix(in oklab, var(--plank) 80%, var(--background));
+  --seam: color-mix(in oklab, var(--plank) 45%, var(--background));
 }
 .plank-ready {
-  background: var(--plank);
+  background: var(--plank-tone);
 }
 .plank-ready.plank-old {
-  --grain: color-mix(in oklab, var(--muted-foreground) 85%, var(--background));
-  border: 1px solid var(--grain);
-  background: repeating-linear-gradient(to bottom, transparent 0 3px, var(--grain) 3px 4px);
+  border: 1px solid var(--plank-tone);
+  background: linear-gradient(to right, transparent calc(50% - 0.5px), var(--seam) 0 calc(50% + 0.5px), transparent 0) color-mix(in oklab, var(--plank) 24%, var(--background));
 }
 .plank-starting {
-  border: 1.5px solid var(--plank);
-  background: linear-gradient(to top, var(--plank) 40%, transparent 40%);
+  border: 1px solid var(--plank-tone);
+  background: linear-gradient(to top, var(--plank-tone) 45%, transparent 45%);
 }
 .plank-starting.plank-old {
-  border-color: var(--muted-foreground);
-  background: linear-gradient(to top, var(--muted-foreground) 40%, transparent 40%);
+  background: linear-gradient(to top, var(--seam) 45%, transparent 45%);
 }
 .plank-waiting {
-  border: 1.5px dashed var(--warning);
+  border: 1px dashed color-mix(in oklab, var(--warning) 80%, var(--background));
 }
 .plank-failed {
-  transform: translateY(4px);
-  background: linear-gradient(155deg, var(--destructive) 44%, transparent 44% 56%, var(--destructive) 56%);
+  --crack: color-mix(in oklab, var(--destructive) 92%, var(--background));
+  transform: translateY(3px);
+  background: linear-gradient(155deg, var(--crack) 43%, transparent 43% 57%, var(--crack) 57%);
 }
 .plank-missing {
-  border-bottom: 1.5px dotted var(--muted-foreground);
+  border-bottom: 1px dotted var(--muted-foreground);
   border-radius: 0;
 }
 

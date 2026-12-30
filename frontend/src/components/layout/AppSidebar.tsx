@@ -590,7 +590,7 @@ export function AppSidebar(props: {
                                   {connLabel(c)}
                                 </span>
                                 {c.production && (
-                                  <ProductionBadge small />
+                                  <ProductionBadge small lockOnly={settings?.production} />
                                 )}
                                 <div className="flex-1" />
                                 <StatusDot status={props.statuses[c.id]?.state} />
@@ -740,21 +740,20 @@ function FocusedCluster(props: {
           >
             <ModeIcon mode={conn.mode} className="size-4 shrink-0 text-primary" />
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5">
-                <span className="ship-name truncate text-[14px]" title={conn.alias ? `${conn.alias} (${conn.name})` : conn.name}>
-                  {connLabel(conn)}
-                </span>
-                {conn.production && (
-                  <ProductionBadge small />
-                )}
+              <span className="ship-name block truncate text-[14px]" title={conn.alias ? `${conn.alias} (${conn.name})` : conn.name}>
+                {connLabel(conn)}
               </span>
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span className={cn("size-1.5 shrink-0 rounded-full", envDot(findEnv(props.environments, env), env))} />
                 <span className="truncate">{env}</span>
-                {readOnly && (
-                  <span className="flex shrink-0 items-center gap-0.5 font-medium text-foreground">
-                    <LockIcon className="size-2.5" /> {t("shell.sidebar.readOnly")}
-                  </span>
+                {conn.production ? (
+                  <ProductionBadge small>{t("shell.sidebar.prodReadOnly")}</ProductionBadge>
+                ) : (
+                  readOnly && (
+                    <span className="flex shrink-0 items-center gap-0.5 font-medium text-foreground">
+                      <LockIcon className="size-2.5" /> {t("shell.sidebar.readOnly")}
+                    </span>
+                  )
                 )}
                 {!state && <span className="shrink-0">{t("shell.sidebar.notConnected")}</span>}
               </span>
@@ -845,7 +844,7 @@ function ClusterSwitcher(props: {
               {c.production && (
                 <ProductionBadge small />
               )}
-              <span className="ml-auto truncate pl-2 text-[11px] font-normal text-muted-foreground">{envOf(c)}</span>
+              <span className="ml-auto shrink-[9] truncate pl-2 text-[11px] font-normal text-muted-foreground">{envOf(c)}</span>
               <StatusDot status={props.statuses[c.id]?.state} />
             </button>
           ))}

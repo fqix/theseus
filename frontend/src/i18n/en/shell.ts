@@ -26,7 +26,7 @@ export const shell = {
     searchTypes: "Search resource types…",
     noTypes: "No matching resource types.",
     readOnly: "read-only",
-    prodReadOnly: "production, read-only",
+    prodReadOnly: "prod, read-only",
     notConnected: "not connected",
     connectHint: "Connect to see its resources.",
     retry: "Retry",

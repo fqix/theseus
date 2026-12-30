@@ -130,7 +130,7 @@ export const THEMES: Theme[] = [
     dark: false,
     pair: "clay-dark",
     displayFont: SERIF,
-    plank: "#4f4a40", // warm ink: terracotta is too close to the red of failures
+    plank: "#55788f", // a gray blue: terracotta is too close to the red of failures
     terminal: CLAY_LIGHT_TERMINAL,
     palette: {
       background: "#faf9f5",
@@ -161,7 +161,7 @@ export const THEMES: Theme[] = [
     dark: true,
     pair: "clay-light",
     displayFont: SERIF,
-    plank: "#c8c2b2", // warm ink: terracotta is too close to the red of failures
+    plank: "#82a7bc", // a gray blue: terracotta is too close to the red of failures
     terminal: CLAY_DARK_TERMINAL,
     palette: {
       background: "#262624",
