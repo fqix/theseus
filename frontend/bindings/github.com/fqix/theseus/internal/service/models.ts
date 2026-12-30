@@ -2224,6 +2224,11 @@ export interface WorkloadPlanks {
     "name": string;
     "desired": number;
     "ready": number;
+
+    /**
+     * why the rollout of a Deployment cannot go on
+     */
+    "stuck"?: string;
     "groups": PlankGroup[] | null;
 }
 

@@ -147,3 +147,63 @@ func TestPlanksDaemonSetRollback(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
+
+// With OnDelete, a rollback before any pod is deleted leaves no pod of the
+// current generation; the status still says that all of them are up to date.
+func TestPlanksDaemonSetRollbackOnDelete(t *testing.T) {
+	yes := true
+	for updated, old := range map[int32]bool{1: false, 0: true} {
+		src := plankSources{
+			daemonSets: []appsv1.DaemonSet{{
+				ObjectMeta: metav1.ObjectMeta{Name: "agent", UID: "ds", Annotations: map[string]string{appsv1.DeprecatedTemplateGeneration: "3"}},
+				Status:     appsv1.DaemonSetStatus{DesiredNumberScheduled: 1, UpdatedNumberScheduled: updated},
+			}},
+			pods: []corev1.Pod{{ObjectMeta: metav1.ObjectMeta{
+				Name: "a", Labels: map[string]string{"pod-template-generation": "1", appsv1.ControllerRevisionHashLabelKey: "good"},
+				OwnerReferences: []metav1.OwnerReference{{Kind: "DaemonSet", UID: "ds", Controller: &yes}},
+			}}},
+		}
+		if got := src.group(time.Now())[0].Groups; len(got) != 1 || got[0].Old != old {
+			t.Errorf("%d updated: got %+v, want old %v", updated, got, old)
+		}
+	}
+}
+
+// When a node is lost, only the Ready condition of its pods changes: nobody is
+// there to report on the containers.
+func TestPlankStateLostNode(t *testing.T) {
+	yes := true
+	pod := func(reason string) corev1.Pod {
+		return corev1.Pod{Status: corev1.PodStatus{
+			Phase:             corev1.PodRunning,
+			Conditions:        []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionFalse, Reason: reason}},
+			ContainerStatuses: []corev1.ContainerStatus{{Ready: true, Started: &yes, State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}}},
+		}}
+	}
+	for reason, want := range map[string]string{"": plankFailed, "ReadinessGatesNotReady": plankStarting, "ContainersNotReady": plankStarting} {
+		if got, _ := plankState(pod(reason), time.Now()); got != want {
+			t.Errorf("Ready is false for %q: got %s, want %s", reason, got, want)
+		}
+	}
+}
+
+// A rollout that cannot go on is not under way, though its old pods all work.
+func TestPlanksStuckRollout(t *testing.T) {
+	src := plankSources{deployments: []appsv1.Deployment{
+		{ObjectMeta: metav1.ObjectMeta{Name: "quota", UID: "1"}, Status: appsv1.DeploymentStatus{Conditions: []appsv1.DeploymentCondition{
+			{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionTrue, Reason: "ReplicaSetUpdated"},
+			{Type: appsv1.DeploymentReplicaFailure, Status: corev1.ConditionTrue, Reason: "FailedCreate"},
+		}}},
+		{ObjectMeta: metav1.ObjectMeta{Name: "slow", UID: "2"}, Status: appsv1.DeploymentStatus{Conditions: []appsv1.DeploymentCondition{
+			{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionFalse, Reason: "ProgressDeadlineExceeded"},
+		}}},
+		{ObjectMeta: metav1.ObjectMeta{Name: "fine", UID: "3"}, Status: appsv1.DeploymentStatus{Conditions: []appsv1.DeploymentCondition{
+			{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionTrue, Reason: "NewReplicaSetAvailable"},
+		}}},
+	}}
+	for i, want := range []string{"FailedCreate", "ProgressDeadlineExceeded", ""} {
+		if got := src.group(time.Now())[i].Stuck; got != want {
+			t.Errorf("%s: got %q, want %q", src.deployments[i].Name, got, want)
+		}
+	}
+}

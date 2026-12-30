@@ -92,7 +92,8 @@ function Cluster({ conn, status, connected, onOpen }: { conn: ConnectionView; st
     const timer = window.setInterval(() => document.visibilityState === "visible" && setTick((n) => n + 1), REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [connected]);
-  const planks = usePlanks(conn, [], connected ? "" : null, `${status}/${tick}`);
+  // not after a failure: a request would log in again, and whether to is not decided here
+  const planks = usePlanks(conn, [], connected && status !== "error" ? "" : null, `${status}/${tick}`);
   const attention = byTrouble(planks ?? []).filter(needsLook);
   const steady = (planks ?? []).filter((w) => plankStatus(w) === "steady").length;
   return (

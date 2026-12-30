@@ -32,6 +32,7 @@ type WorkloadPlanks struct {
 	Name      string       `json:"name"`
 	Desired   int          `json:"desired"`
 	Ready     int          `json:"ready"`
+	Stuck     string       `json:"stuck,omitempty"` // why the rollout of a Deployment cannot go on
 	Groups    []PlankGroup `json:"groups"`
 }
 
@@ -120,14 +121,15 @@ func (src *plankSources) group(now time.Time) []WorkloadPlanks {
 	}
 	byUID := map[types.UID]workload{}
 	list := make([]*WorkloadPlanks, 0, len(src.deployments)+len(src.statefulSets)+len(src.daemonSets))
-	add := func(o metav1.ObjectMeta, kind, resource string, desired int, old func(corev1.Pod) bool) {
+	add := func(o metav1.ObjectMeta, kind, resource string, desired int, old func(corev1.Pod) bool) *WorkloadPlanks {
 		w := &WorkloadPlanks{Kind: kind, Resource: resource, Namespace: o.Namespace, Name: o.Name, Desired: desired, Groups: []PlankGroup{}}
 		list = append(list, w)
 		byUID[o.UID] = workload{w, old}
+		return w
 	}
 	revision := map[types.UID]string{} // the one a Deployment rolls out
 	for _, d := range src.deployments {
-		add(d.ObjectMeta, "Deployment", "deployments.v1.apps", replicas(d.Spec.Replicas), nil)
+		add(d.ObjectMeta, "Deployment", "deployments.v1.apps", replicas(d.Spec.Replicas), nil).Stuck = stuckRollout(d)
 		revision[d.UID] = d.Annotations["deployment.kubernetes.io/revision"]
 	}
 	for _, s := range src.statefulSets {
@@ -149,6 +151,10 @@ func (src *plankSources) group(now time.Time) []WorkloadPlanks {
 	}
 	for _, d := range src.daemonSets {
 		generation, hashes := generations[d.UID], current[d.UID]
+		// with OnDelete there may be no pod of the current generation to tell the revision by
+		if d.Status.ObservedGeneration >= d.Generation && d.Status.UpdatedNumberScheduled > 0 && d.Status.UpdatedNumberScheduled >= d.Status.DesiredNumberScheduled {
+			generation = ""
+		}
 		add(d.ObjectMeta, "DaemonSet", "daemonsets.v1.apps", int(d.Status.DesiredNumberScheduled), func(p corev1.Pod) bool {
 			return generation != "" && p.Labels["pod-template-generation"] != generation && !hashes[p.Labels[appsv1.ControllerRevisionHashLabelKey]]
 		})
@@ -249,11 +255,20 @@ func plankState(p corev1.Pod, now time.Time) (state, reason string) {
 		}
 	}
 	for _, c := range p.Status.Conditions {
+		// the node was lost: its pods are marked as not ready, without the reason that
+		// the kubelet gives, and nobody reports on their containers
+		if c.Type == corev1.PodReady && c.Status == corev1.ConditionFalse && c.Reason == "" && allReady(p.Status.ContainerStatuses) {
+			return plankFailed, "NotReady"
+		}
 		if c.Type == corev1.PodScheduled && c.Status == corev1.ConditionFalse {
 			return plankWaiting, c.Reason
 		}
 	}
 	return plankStarting, ""
+}
+
+func allReady(containers []corev1.ContainerStatus) bool {
+	return len(containers) > 0 && !slices.ContainsFunc(containers, func(c corev1.ContainerStatus) bool { return !c.Ready })
 }
 
 func podReady(p corev1.Pod) bool {
@@ -280,6 +295,18 @@ func crashing(c corev1.ContainerStatus, now time.Time) bool {
 		return false
 	}
 	return last.FinishedAt.Sub(last.StartedAt.Time) < crashReset && now.Sub(c.State.Running.StartedAt.Time) < crashReset
+}
+
+// stuckRollout is why the pods of a Deployment cannot be created or did not
+// become available in time; empty while it goes on.
+func stuckRollout(d appsv1.Deployment) string {
+	for _, c := range d.Status.Conditions {
+		if (c.Type == appsv1.DeploymentReplicaFailure && c.Status == corev1.ConditionTrue) ||
+			(c.Type == appsv1.DeploymentProgressing && c.Status == corev1.ConditionFalse) {
+			return c.Reason
+		}
+	}
+	return ""
 }
 
 func replicas(n *int32) int {

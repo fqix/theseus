@@ -152,7 +152,7 @@ export function DrawerShell(props: { onClose: () => void; overlay?: boolean; chi
     const parent = aside.current?.parentElement;
     const right = parent?.getBoundingClientRect().right ?? window.innerWidth;
     const maxWidth = (parent?.clientWidth ?? window.innerWidth) - MIN_CONTENT;
-    let last = width;
+    let last = 0; // of the drag, if it was more than a click
     const move = (ev: PointerEvent) => {
       last = Math.round(Math.min(Math.max(right - ev.clientX, MIN_WIDTH), Math.max(maxWidth, MIN_WIDTH)));
       setWidth(last);
@@ -160,7 +160,7 @@ export function DrawerShell(props: { onClose: () => void; overlay?: boolean; chi
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      localStorage.setItem(WIDTH_KEY, String(last));
+      if (last) localStorage.setItem(WIDTH_KEY, String(last));
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);

@@ -17,8 +17,9 @@ const oldPods = (w: WorkloadPlanks) => sum(w, (g) => g.old);
 
 export type PlankStatus = "trouble" | "rolling" | "starting" | "steady" | "zero";
 
-/** How a workload does: something does not work, a new version is on its way, pods are still starting, all is well, or it is meant to have none. */
+/** How a workload does: something does not work or its rollout is stuck, a new version is on its way, pods are still starting, all is well, or it is meant to have none. */
 export function plankStatus(w: WorkloadPlanks): PlankStatus {
+  if (w.desired > 0 && w.stuck) return "trouble";
   if (sum(w, (g) => g.state === "failed" || g.state === "waiting") > 0) return "trouble";
   if (oldPods(w) > 0) return "rolling";
   // nothing is on its way to be the pods it lacks
@@ -92,6 +93,7 @@ export function PlankNote({ w }: { w: WorkloadPlanks }) {
     const key = g.reason || t(STATE_LABEL[g.state]);
     reasons.set(key, { count: (reasons.get(key)?.count ?? 0) + g.count, failed: g.state === "failed" });
   }
+  if (w.stuck && w.desired > 0 && !bad.some((g) => !g.old)) reasons.set(w.stuck, { count: 1, failed: true }); // the new pods tell more, if any
   return (
     <span className="flex flex-wrap items-baseline gap-x-3">
       {[...reasons].map(([reason, r]) => (
@@ -132,10 +134,10 @@ export function PlankLegend(props: { className?: string }) {
 }
 
 /**
- * The workloads of a kind ("" for all) with their pods; null until loaded, or
- * if they cannot be or are too many. refresh
+ * The workloads of a kind ("" for all) with their pods; null until loaded, if
+ * they are too many, or once loading failed twice in a row. refresh
  * loads them again, with pauses that grow with the time it takes, as the pods
- * of a large cluster are many. Not over ssh-kubectl, where each list is an ssh
+ * of a large cluster are many, and with failures, as each may log in again. Not over ssh-kubectl, where each list is an ssh
  * session of its own.
  */
 export function usePlanks(conn: ConnectionView, namespaces: string[], kind: string | null, refresh: unknown): WorkloadPlanks[] | null {
@@ -143,12 +145,14 @@ export function usePlanks(conn: ConnectionView, namespaces: string[], kind: stri
   const scope = namespaces.join(",");
   const next = useRef(0); // when they may be loaded again
   const request = useRef(0);
+  const failures = useRef(0); // in a row
   const loadedFor = useRef<unknown>(undefined); // the refresh of the last load
   const [loading, setLoading] = useState(false); // one at a time: a change meanwhile loads them once more afterwards
   const enabled = kind !== null && conn.mode !== "ssh-kubectl";
   useEffect(() => {
     request.current++;
     next.current = 0;
+    failures.current = 0;
     setList(null);
     setLoading(false);
   }, [conn.id, scope, kind]);
@@ -158,17 +162,19 @@ export function usePlanks(conn: ConnectionView, namespaces: string[], kind: stri
       const started = Date.now();
       const id = ++request.current;
       setLoading(true);
-      let found: WorkloadPlanks[] | null = null;
+      let found: WorkloadPlanks[] | null | undefined; // undefined: failed
       try {
         const parts = await Promise.all((scope ? scope.split(",") : [""]).map((ns) => BrowseService.Planks(conn.id, ns, kind)));
-        if (!parts.some((p) => p.truncated)) found = parts.flatMap((p) => p.workloads ?? []);
+        found = parts.some((p) => p.truncated) ? null : parts.flatMap((p) => p.workloads ?? []);
       } catch {
         // the page says by itself what it may not read
       }
       if (id !== request.current) return;
       next.current = Math.max(started + MIN_PAUSE_MS, Date.now() + 10 * (Date.now() - started));
       loadedFor.current = refresh;
-      setList(found);
+      failures.current = found === undefined ? failures.current + 1 : 0;
+      if (failures.current > 1) next.current = Date.now() + Math.min(2 ** failures.current, 30) * 60_000;
+      if (failures.current !== 1) setList(found ?? null); // one failure may pass: what was loaded before stays
       setLoading(false);
     };
     if (loadedFor.current === refresh && next.current > 0) return; // nothing changed since
