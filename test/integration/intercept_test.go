@@ -193,7 +193,14 @@ func TestIntercept(t *testing.T) {
 			if _, err := ann.dev.StartIntercept(ctx, ann.request("header", service.InterceptHeader, "ann")); err == nil {
 				t.Error("started although it is not allowed")
 			}
-			a, b := ann.start(ctx, t, "header", service.InterceptHeader, "ann"), bob.start(ctx, t, "header", service.InterceptHeader, "bob")
+			a := ann.start(ctx, t, "header", service.InterceptHeader, "ann")
+			// the pods answer the others from the first request on
+			for begin := time.Now(); time.Since(begin) < 2*time.Second; time.Sleep(50 * time.Millisecond) {
+				if got := ask("header", ""); got != "pod" {
+					t.Errorf("%s after the start: %s", time.Since(begin), got)
+				}
+			}
+			b := bob.start(ctx, t, "header", service.InterceptHeader, "bob")
 			for value, want := range map[string]string{"": "pod", "ann": "ann", "bob": "bob", "eve": "pod"} {
 				answers(t, "header", value, want)
 			}
@@ -249,6 +256,8 @@ func TestIntercept(t *testing.T) {
 			ann := newTheseus(t, "ann", false)
 			v := ann.start(ctx, t, "restart", service.InterceptAll, "ann")
 			answers(t, "restart", "", "ann")
+			// a pod that has just started is told up to 2 seconds late that it is being deleted
+			time.Sleep(3 * time.Second)
 			if err := kc.CoreV1().Pods(interceptNS).DeleteCollection(ctx, metav1.DeleteOptions{}, metav1.ListOptions{LabelSelector: relay.Label + "=restart"}); err != nil {
 				t.Fatal(err)
 			}

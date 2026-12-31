@@ -145,6 +145,15 @@ func (a *API) Repair(ctx context.Context) (bool, error) {
 	return a.restore(ctx, func(selector map[string]string) bool { return Mixed(a.Service, selector) })
 }
 
+// Taken reports whether the Service points to the relay already.
+func (a *API) Taken(ctx context.Context) (taken bool, err error) {
+	_, err = a.restore(ctx, func(selector map[string]string) bool {
+		taken = selector[Label] == a.Service
+		return false
+	})
+	return taken, err
+}
+
 // Restore implements Cluster.
 func (a *API) Restore(ctx context.Context) error {
 	_, err := a.restore(ctx, func(map[string]string) bool { return true })
