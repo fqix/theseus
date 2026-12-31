@@ -146,6 +146,10 @@ func TestAPI(t *testing.T) {
 		t.Errorf("requests %q", got)
 	}
 	got = nil
+	if taken, err := a.Taken(t.Context()); !taken || err != nil || len(got) != 1 {
+		t.Errorf("taken: %v %v %q", taken, err, got)
+	}
+	got = nil
 	if repaired, err := a.Repair(t.Context()); repaired || err != nil || len(got) != 1 {
 		t.Errorf("repaired what was fine: %v %v %q", repaired, err, got)
 	}
@@ -154,6 +158,9 @@ func TestAPI(t *testing.T) {
 		t.Errorf("not repaired: %v %v %q", repaired, err, got)
 	}
 	svc = `{"spec":{"selector":{"app":"order","v":"2"}}}`
+	if taken, err := a.Taken(t.Context()); taken || err != nil {
+		t.Errorf("taken although it points to the pods: %v %v", taken, err)
+	}
 	if err := a.Restore(t.Context()); !errors.Is(err, ErrChanged) {
 		t.Errorf("restore a changed service: %v", err)
 	}

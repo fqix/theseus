@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os/signal"
@@ -88,11 +89,13 @@ func run(ctx context.Context, o options) error {
 		go func() { failed <- fmt.Errorf("%s: %w", addr, f(l)) }()
 		return nil
 	}
+	var ports []relay.Port
 	for _, s := range o.Ports {
 		p, err := relay.ParsePort(s)
 		if err != nil {
 			return err
 		}
+		ports = append(ports, p)
 		addr := ":" + strconv.Itoa(p.Number)
 		if !p.UDP {
 			if err := serve(addr, func(l net.Listener) error { return r.Serve(l, p.Number) }); err != nil {
@@ -109,9 +112,33 @@ func run(ctx context.Context, o options) error {
 	if err := serve(net.JoinHostPort("127.0.0.1", strconv.Itoa(o.TunnelPort)), tunnels); err != nil {
 		return err
 	}
+	var cl relay.Cluster
+	ready := make(chan struct{})
+	wctx, stopWaiting := context.WithCancel(ctx)
+	defer stopWaiting()
+	if o.Owner != "" {
+		a, err := relay.NewAPI(o.Service, o.Owner)
+		if err != nil {
+			return err
+		}
+		cl = a
+		go func() {
+			// this relay has taken the place of one that crashed: nothing answers until it is ready
+			if taken, err := a.Taken(wctx); err == nil && taken {
+				stopWaiting()
+			}
+		}()
+	}
+	go func() {
+		defer close(ready)
+		// Theseus points the Service here once the relay is ready
+		if o.Origin != "" && !relay.AwaitPods(wctx, o.Origin, ports, relay.AwaitLimit) && wctx.Err() == nil {
+			log.Printf("the service's pods did not answer within %s", relay.AwaitLimit)
+		}
+	}()
 	// last, as it says that the others are ready
 	if err := serve(":"+strconv.Itoa(o.HealthPort), func(l net.Listener) error {
-		return (&http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})}).Serve(l)
+		return (&http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: relay.ReadyHandler(ready)}).Serve(l)
 	}); err != nil {
 		return err
 	}
@@ -128,14 +155,6 @@ func run(ctx context.Context, o options) error {
 			}
 		}
 		return nil
-	}
-	var cl relay.Cluster
-	if o.Owner != "" {
-		a, err := relay.NewAPI(o.Service, o.Owner)
-		if err != nil {
-			return err
-		}
-		cl = a
 	}
 	done := make(chan struct{})
 	go func() {
