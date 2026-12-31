@@ -22,7 +22,7 @@ func TestPlanks(t *testing.T) {
 		return map[string]string{"deployment.kubernetes.io/revision": r}
 	}
 	pod := func(name, set string, st corev1.PodStatus) *corev1.Pod {
-		return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "shop", OwnerReferences: ownedBy("ReplicaSet", set)}, Status: st}
+		return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "shop", UID: types.UID(name + "-0123456789"), OwnerReferences: ownedBy("ReplicaSet", set)}, Status: st}
 	}
 	condition := func(c corev1.PodConditionType, s corev1.ConditionStatus, reason string) corev1.PodStatus {
 		return corev1.PodStatus{Phase: corev1.PodRunning, Conditions: []corev1.PodCondition{{Type: c, Status: s, Reason: reason}}}
@@ -54,11 +54,11 @@ func TestPlanks(t *testing.T) {
 	want := []WorkloadPlanks{{
 		Kind: "Deployment", Resource: "deployments.v1.apps", Namespace: "shop", Name: "web", Desired: 4, Ready: 3,
 		Groups: []PlankGroup{
-			{State: plankReady, Count: 1, Pods: []string{"e"}},
-			{State: plankStarting, Count: 1, Pods: []string{"d"}},
-			{State: plankWaiting, Reason: "Unschedulable", Count: 1, Pods: []string{"f"}},
-			{State: plankFailed, Reason: "CrashLoopBackOff", Count: 1, Pods: []string{"c"}},
-			{Old: true, State: plankReady, Count: 2, Pods: []string{"a", "b"}},
+			{State: plankReady, Count: 1, Pods: []string{"e"}, IDs: []string{"e-012345"}},
+			{State: plankStarting, Count: 1, Pods: []string{"d"}, IDs: []string{"d-012345"}},
+			{State: plankWaiting, Reason: "Unschedulable", Count: 1, Pods: []string{"f"}, IDs: []string{"f-012345"}},
+			{State: plankFailed, Reason: "CrashLoopBackOff", Count: 1, Pods: []string{"c"}, IDs: []string{"c-012345"}},
+			{Old: true, State: plankReady, Count: 2, Pods: []string{"a", "b"}, IDs: []string{"a-012345", "b-012345"}},
 		},
 	}}
 	if !reflect.DeepEqual(got.Workloads, want) {
@@ -130,7 +130,7 @@ func TestPlanksDaemonSetRollback(t *testing.T) {
 	yes := true
 	pod := func(name, generation, hash string) corev1.Pod {
 		return corev1.Pod{ObjectMeta: metav1.ObjectMeta{
-			Name: name, Labels: map[string]string{"pod-template-generation": generation, appsv1.ControllerRevisionHashLabelKey: hash},
+			Name: name, UID: types.UID(name), Labels: map[string]string{"pod-template-generation": generation, appsv1.ControllerRevisionHashLabelKey: hash},
 			OwnerReferences: []metav1.OwnerReference{{Kind: "DaemonSet", UID: "ds", Controller: &yes}},
 		}, Status: corev1.PodStatus{Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}}}}
 	}
@@ -142,7 +142,7 @@ func TestPlanksDaemonSetRollback(t *testing.T) {
 		pods: []corev1.Pod{pod("kept", "1", "good"), pod("back", "3", "good"), pod("left", "2", "bad")},
 	}
 	got := src.group(time.Now())[0].Groups
-	want := []PlankGroup{{State: plankReady, Count: 2, Pods: []string{"kept", "back"}}, {Old: true, State: plankReady, Count: 1, Pods: []string{"left"}}}
+	want := []PlankGroup{{State: plankReady, Count: 2, Pods: []string{"kept", "back"}, IDs: []string{"kept", "back"}}, {Old: true, State: plankReady, Count: 1, Pods: []string{"left"}, IDs: []string{"left"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}

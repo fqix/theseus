@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { errorMessage, newOpId, onProgress } from "../api";
 import { setCurrentTheme, themeById, THEMES } from "@/styles/themes";
 
@@ -64,7 +64,7 @@ export function useTheme() {
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "clay-dark" : "clay-light";
   });
   const theme = themeById(themeId) ?? THEMES[0];
-  useEffect(() => setCurrentTheme(theme), [theme]);
+  useLayoutEffect(() => setCurrentTheme(theme), [theme]); // before the first frame, which the opening animation fills
   const setTheme = useCallback((id: string) => {
     localStorage.setItem("theseus.theme", id);
     setThemeId(id);

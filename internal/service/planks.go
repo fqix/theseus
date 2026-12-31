@@ -43,6 +43,7 @@ type PlankGroup struct {
 	Reason string   `json:"reason,omitempty"`
 	Count  int      `json:"count"`
 	Pods   []string `json:"pods"` // the names of the first maxPlankNames
+	IDs    []string `json:"ids"`  // the starts of their UIDs: a new pod may have the name of the one it replaces
 }
 
 // The states of a pod, by how much attention it needs.
@@ -191,7 +192,7 @@ func (src *plankSources) group(now time.Time) []WorkloadPlanks {
 		if podReady(p) { // as the cluster counts it, also between two crashes
 			w.planks.Ready++
 		}
-		w.planks.add(old, state, reason, p.Name)
+		w.planks.add(old, state, reason, p)
 	}
 	res := make([]WorkloadPlanks, 0, len(list))
 	for _, w := range list {
@@ -206,7 +207,7 @@ func (src *plankSources) group(now time.Time) []WorkloadPlanks {
 	return res
 }
 
-func (w *WorkloadPlanks) add(old bool, state, reason, pod string) {
+func (w *WorkloadPlanks) add(old bool, state, reason string, pod corev1.Pod) {
 	i := slices.IndexFunc(w.Groups, func(g PlankGroup) bool { return g.Old == old && g.State == state && g.Reason == reason })
 	if i < 0 {
 		i = len(w.Groups)
@@ -215,7 +216,8 @@ func (w *WorkloadPlanks) add(old bool, state, reason, pod string) {
 	g := &w.Groups[i]
 	g.Count++
 	if len(g.Pods) < maxPlankNames {
-		g.Pods = append(g.Pods, pod)
+		g.Pods = append(g.Pods, pod.Name)
+		g.IDs = append(g.IDs, fmt.Sprintf("%.8s", pod.UID))
 	}
 }
 
