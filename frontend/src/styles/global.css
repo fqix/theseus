@@ -215,6 +215,253 @@
   border-radius: 0;
 }
 
+/* The bits of a plank that comes or goes (see components/common/plankMotion.ts), in the window: a table cell would cut them off */
+.plank-bits {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+}
+.plank-bits > span {
+  position: absolute;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+/* The details drawer: planks fly in from the right and become its background
+   (0.48 seconds), and are drawn out again (0.28). Meanwhile the drawer itself is
+   clear; the page clips it. */
+.drawer-planks {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  flex-direction: column;
+  overflow-y: clip;
+}
+.drawer-planks > div {
+  flex: 1;
+  margin-bottom: -1px; /* no gaps where the height does not divide evenly */
+  background: var(--background);
+  --wood: color-mix(in oklab, var(--foreground) 8%, var(--background)); /* not a color of the theme: some are too strong for an area this large */
+}
+.drawer-planks > div:nth-child(even) {
+  --wood: color-mix(in oklab, var(--foreground) 11%, var(--background));
+}
+.drawer-entering {
+  animation: drawer-enter 480ms;
+}
+.drawer-entering > .drawer-planks > div {
+  animation: drawer-plank-in 340ms calc(var(--i) * 28ms) backwards;
+}
+.drawer-entering > :not(.drawer-planks) {
+  animation: drawer-content-in 220ms ease-out 240ms backwards;
+}
+.drawer-leaving {
+  animation: drawer-leave 280ms forwards; /* LEAVE_MS in ObjectDrawer.tsx */
+}
+.drawer-leaving > .drawer-planks > div {
+  animation: drawer-plank-out 200ms ease-in calc(var(--i) * 16ms) both;
+}
+.drawer-leaving > :not(.drawer-planks) {
+  animation: drawer-content-out 80ms both;
+}
+/* two names, or closing a drawer that is still opening would go on with the time of that */
+@keyframes drawer-enter {
+  from,
+  to {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+@keyframes drawer-leave {
+  from,
+  to {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+@keyframes drawer-plank-in {
+  from {
+    transform: translateX(108%) rotate(calc(var(--tilt) * 9deg));
+    background: var(--wood);
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.35, 1);
+  }
+  65% {
+    transform: translateX(-3%);
+    background: var(--wood);
+  }
+}
+@keyframes drawer-plank-out {
+  35% {
+    background: var(--wood);
+  }
+  to {
+    transform: translateX(108%) rotate(calc(var(--tilt) * 5deg));
+    background: var(--wood);
+  }
+}
+@keyframes drawer-content-in {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+@keyframes drawer-content-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The opening animation (see components/layout/LaunchScreen.tsx), 2 seconds in all:
+   the planks have landed at 1 second, the view passes through the ship from 1.6 */
+.launch-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  pointer-events: auto; /* also while a dialog keeps clicks from the rest of the page */
+  background: var(--background);
+  animation: launch-leave 420ms ease-in 1600ms both;
+}
+.launch-through {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  animation: launch-through 420ms ease-in 1600ms both;
+}
+.launch-ship {
+  position: relative;
+  width: 8rem;
+  height: 8rem;
+  animation: launch-pulse 300ms ease-out 1010ms;
+}
+.launch-whole {
+  position: absolute;
+  inset: 0;
+  animation: launch-appear 160ms ease-out 880ms both;
+}
+.launch-plank {
+  position: absolute;
+  width: 10%;
+  height: 10%;
+  border-radius: 2px;
+  background: currentColor;
+  animation:
+    launch-fly 760ms cubic-bezier(0.3, 0, 0.15, 1) var(--delay) both,
+    launch-leave 140ms ease-out 1010ms forwards;
+}
+.launch-cargo,
+.launch-top {
+  color: var(--plank);
+  fill: currentColor;
+}
+.launch-new {
+  color: var(--primary);
+  fill: currentColor;
+}
+rect.launch-top {
+  opacity: 0.5;
+}
+span.launch-top {
+  color: color-mix(in oklab, var(--plank) 50%, var(--background));
+}
+.launch-ring,
+.launch-spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 9999px;
+}
+.launch-ring {
+  width: 7rem;
+  height: 7rem;
+  margin: -3.5rem;
+  border: 2px solid var(--primary);
+  animation: launch-ring 480ms ease-out 1010ms both;
+}
+.launch-spark {
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  background: var(--primary);
+  animation: launch-spark 520ms ease-out 1010ms both;
+}
+.launch-spark:nth-child(even) {
+  background: var(--plank);
+}
+.launch-name {
+  font-size: 1.875rem;
+  line-height: 1;
+  animation: launch-name 500ms ease-out 850ms both;
+}
+@keyframes launch-fly {
+  from {
+    opacity: 0;
+    transform: translate(var(--from-x), var(--from-y)) rotate(var(--turn)) scale(1.8);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes launch-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes launch-pulse {
+  50% {
+    transform: scale(1.14);
+  }
+}
+@keyframes launch-ring {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  1% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes launch-spark {
+  from {
+    opacity: 0;
+    transform: rotate(var(--angle));
+  }
+  1% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateX(7rem) scale(0.2);
+  }
+}
+@keyframes launch-name {
+  from {
+    letter-spacing: 0.7em;
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+@keyframes launch-through {
+  to {
+    transform: scale(9);
+  }
+}
+@keyframes launch-leave {
+  to {
+    opacity: 0;
+  }
+}
+
 .theseus-kbd {
   @apply inline-flex h-4.5 min-w-4.5 items-center justify-center rounded border border-border/80 bg-muted/70 px-1 font-sans text-[10px] font-medium leading-none text-muted-foreground;
 }
@@ -266,6 +513,10 @@
   ::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  .drawer-planks > div,
+  :is(.drawer-entering, .drawer-leaving) > * {
+    animation: none !important; /* their delays would leave the drawer empty for a moment */
   }
   .animate-spin {
     animation-duration: 3s !important; /* still says that something is going on */

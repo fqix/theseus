@@ -5,6 +5,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { BrowseService, type ConnectionView, type PlankGroup, type WorkloadPlanks } from "@/api";
 import { t, useT, type MessageKey } from "@/i18n";
 import { cn } from "@/utils";
+import { usePlankMotion } from "./plankMotion";
 
 const MIN_PAUSE_MS = 5000;
 
@@ -56,18 +57,21 @@ const groupLabel = (g: PlankGroup) => t(g.old ? "planks.groupOld" : "planks.grou
  */
 export const Planks = memo(function Planks(props: { w: WorkloadPlanks; max: number }) {
   useT();
+  const row = useRef<HTMLSpanElement>(null);
   const groups = props.w.groups ?? [];
   const missing = missingPods(props.w);
   const each = Math.ceil(Math.max(1, sum(props.w, () => true) + missing) / props.max);
+  usePlankMotion(row, each === 1);
   const label = [...groups.map(groupLabel), ...(missing ? [t("planks.missing", { count: missing })] : [])].join(t("planks.separator"));
-  if (groups.length === 0 && missing === 0) return <span className="block h-px w-12 bg-muted-foreground/60" role="img" aria-label={t("planks.none")} />;
+  if (groups.length === 0 && missing === 0) return <span ref={row} className="block h-px w-12 bg-muted-foreground/60" role="img" aria-label={t("planks.none")} />;
   return (
     <span className="inline-flex items-center gap-2 align-middle">
-      <span role="img" aria-label={label} title={label} className="inline-flex gap-[3px]">
+      <span ref={row} role="img" aria-label={label} title={label} className="inline-flex gap-[3px]">
         {groups.flatMap((g, i) =>
           Array.from({ length: Math.ceil(g.count / each) }, (_, j) => (
             <span
-              key={`${i}/${j}`}
+              key={(each === 1 && g.ids?.[j]) || `${i}/${j}`}
+              data-pod={each === 1 ? g.ids?.[j] : undefined}
               title={each === 1 && g.pods?.[j] ? t("planks.pod", { name: g.pods[j], state: g.reason || t(STATE_LABEL[g.state]) }) : label}
               className={cn("plank", each > 1 && "plank-wide", `plank-${g.state}`, g.old && "plank-old")}
             />

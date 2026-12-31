@@ -759,7 +759,7 @@ export default function App() {
                     </div>
                   ) : null}
                   {active && active.kind !== "connection" && selected && <ConnectionNotice conn={selected} status={statuses[selected.id]} onConnect={() => void loadTypes(selected, true)} />}
-                  <div hidden={termOpen && termMax} data-closes-drawer className="relative min-h-0 flex-1">
+                  <div hidden={termOpen && termMax} data-closes-drawer className="relative min-h-0 flex-1 overflow-x-clip">
                     {active ? (
                       renderTab(active)
                     ) : (

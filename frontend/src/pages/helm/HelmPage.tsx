@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
-import { DrawerPin, DrawerShell, ObjectDrawer } from "@/pages/object/ObjectDrawer";
+import { DrawerPin, DrawerShell, ObjectDrawer, useLeaving } from "@/pages/object/ObjectDrawer";
 import { ChartsView, HelmConfirmDialog, ReposView, UpgradeDialog } from "./HelmActions";
 import { MiniTable, Mono, Rows, Section, Status } from "@/pages/object/details/parts";
 import { NamespacePicker } from "@/components/common/NamespacePicker";
@@ -37,6 +37,7 @@ export function HelmPage({ conn, initialView }: { conn: ConnectionView; initialV
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState<HelmRelease | null>(null);
+  const { shown: release, leaving, left } = useLeaving(open);
   const [objects, setObjects] = useState<ObjectTarget[]>([]);
   const request = useRef(0);
   const nsKey = selectedNS.join(",");
@@ -183,13 +184,13 @@ export function HelmPage({ conn, initialView }: { conn: ConnectionView; initialV
           )}
           {releases && rows.length === 0 && <p className="p-6 text-center text-muted-foreground">{t("helm.noReleases")}</p>}
         </div>
-        {open && (
+        {release && (
           // Escape closes the object drawer first when one is open on top
-          <DrawerShell onClose={() => objects.length === 0 && setOpen(null)}>
+          <DrawerShell onClose={() => objects.length === 0 && setOpen(null)} leaving={leaving} onLeft={left}>
             <ReleaseBody
-              key={key(open)}
+              key={key(release)}
               conn={conn}
-              release={open}
+              release={release}
               changed={changed}
               onChanged={() => setChanged((n) => n + 1)}
               onUninstalled={() => {

@@ -2,7 +2,7 @@
 // page and shows one object (overview, YAML, events and, for pods and workloads, logs) with
 // scale, restart, port forward, file transfer, a shell in the terminal panel and delete where they apply. Links to other objects push them
 // on a stack, so Back returns to the previous one.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { BugIcon, StethoscopeIcon, ChevronDownIcon, ArrowDownToLineIcon, ArrowLeftIcon, ArrowRightLeftIcon, SquareTerminalIcon, PuzzleIcon, DownloadIcon, FolderSyncIcon, SearchIcon, EyeIcon, LaptopIcon, LoaderCircleIcon, PauseIcon, PencilIcon, PinIcon, PlayIcon, RefreshCwIcon, RotateCwIcon, ScalingIcon, Trash2Icon, XIcon } from "lucide-react";
 import { AppService, BrowseService, PluginService, errorMessage, newOpId, onLog, type PluginAction, type Change, type ConnectionView, type ContainerInfo, type EventView, type ObjectRef, type WorkloadLogStatus } from "@/api";
 import { ChangeList, Notice } from "@/components/common";
@@ -46,6 +46,8 @@ export const canDiagnose = (kind: string, resource: string) =>
 
 const WIDTH_KEY = "theseus.drawer.width";
 const MIN_WIDTH = 420;
+const PLANKS = 6; // the drawer is made of while it opens and closes
+const LEAVE_MS = 280; // as in global.css
 const MIN_CONTENT = 240; // of the page beside the drawer
 
 // Whether drawers stay open on a click elsewhere: one setting for all of them, remembered.
@@ -90,14 +92,34 @@ function closesDrawer(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest("[data-closes-drawer]") && !target.closest("[data-keeps-drawer]");
 }
 
+/** What a drawer shows; once that is gone, the last of it stays until the drawer has slid out (left). */
+export function useLeaving<T>(value: T | null) {
+  const [kept, setKept] = useState(value);
+  if (value !== null && value !== kept) setKept(value);
+  return { shown: value ?? kept, leaving: value === null, left: useCallback(() => setKept(null), []) };
+}
+
 /**
  * The drawer frame: beside the page's content, at the right of its (flex row)
  * parent, or over it with overlay (over another drawer) or when the page is too
  * narrow for both. Resizable by its left edge (the width is remembered), closed
  * by Escape and, unless pinned, by a click elsewhere in the page or the sidebar.
+ * It is put together from planks and taken apart again; while leaving, it lies
+ * over the content, which has its room back at once.
  */
-export function DrawerShell(props: { onClose: () => void; overlay?: boolean; children: ReactNode }) {
-  const { onClose } = props;
+export function DrawerShell(props: { onClose: () => void; overlay?: boolean; leaving: boolean; onLeft: () => void; children: ReactNode }) {
+  const { onClose, onLeft, leaving } = props;
+  // what leaves stays as it was: it may be gone from the cluster, and loading it again would show an error
+  const content = useRef(props.children);
+  if (!leaving) content.current = props.children;
+  const [entered, setEntered] = useState(false); // so that another object does not come in like a new drawer
+  if (leaving && entered) setEntered(false);
+  // not by the end of the animation, which does not run in a page that is hidden
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(onLeft, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : LEAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [leaving, onLeft]);
   const [dragged, setWidth] = useState(() => Number(localStorage.getItem(WIDTH_KEY)) || 0);
   const aside = useRef<HTMLElement>(null);
   // the parent's width: below room for both, the drawer covers the content
@@ -116,6 +138,7 @@ export function DrawerShell(props: { onClose: () => void; overlay?: boolean; chi
 
   // Escape closes, unless a dialog or a text field has the key
   useEffect(() => {
+    if (leaving) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("[role=dialog]")) return;
       const el = e.target as HTMLElement | null;
@@ -124,14 +147,14 @@ export function DrawerShell(props: { onClose: () => void; overlay?: boolean; chi
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, leaving]);
 
   // A click elsewhere closes, unless pinned or an edit would be lost. The press
   // counts too: selecting text out of the drawer ends in a click on the page.
   const pinned = usePinned();
   const pressed = useRef(false);
   useEffect(() => {
-    if (pinned) return;
+    if (pinned || leaving) return;
     const onDown = (e: PointerEvent) => {
       pressed.current = e.button === 0 && closesDrawer(e.target);
     };
@@ -145,7 +168,7 @@ export function DrawerShell(props: { onClose: () => void; overlay?: boolean; chi
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("click", onClick, true);
     };
-  }, [onClose, pinned]);
+  }, [onClose, pinned, leaving]);
 
   const startResize = (e: ReactPointerEvent) => {
     e.preventDefault();
@@ -170,17 +193,25 @@ export function DrawerShell(props: { onClose: () => void; overlay?: boolean; chi
     <aside
       ref={aside}
       data-keeps-drawer
+      inert={leaving}
+      onAnimationEnd={(e) => e.target === e.currentTarget && !leaving && setEntered(true)}
       className={cn(
         "z-20 flex min-w-0 shrink-0 flex-col border-l border-border/85 bg-background",
-        over ? "absolute inset-y-0 right-0 shadow-[-20px_0_48px_-16px_rgb(0_0_0/0.26)]" : "relative",
+        leaving ? "drawer-leaving" : !entered && "drawer-entering",
+        over || leaving ? "absolute inset-y-0 right-0 shadow-[-20px_0_48px_-16px_rgb(0_0_0/0.26)]" : "relative",
       )}
       style={{ width: shown }}
     >
+      <div aria-hidden="true" className="drawer-planks">
+        {Array.from({ length: PLANKS }, (_, i) => (
+          <div key={i} style={{ "--i": i, "--tilt": i % 2 ? 1 : -1 } as CSSProperties} />
+        ))}
+      </div>
       <div
         className="absolute inset-y-0 -left-0.5 z-10 w-1.5 cursor-col-resize transition-colors hover:bg-primary/35"
         onPointerDown={startResize}
       />
-      {props.children}
+      {content.current}
     </aside>
   );
 }
@@ -191,13 +222,15 @@ export function DrawerShell(props: { onClose: () => void; overlay?: boolean; chi
  * overview stays current.
  */
 export function ObjectDrawer(props: { conn: ConnectionView; stack: ObjectTarget[]; version: number; overlay?: boolean; onNavigate: (stack: ObjectTarget[]) => void }) {
-  const { stack, onNavigate } = props;
-  const target = stack[stack.length - 1];
+  const { onNavigate } = props;
+  const { shown, leaving, left } = useLeaving(props.stack.length > 0 ? props.stack : null);
   const close = useCallback(() => onNavigate([]), [onNavigate]);
-  useAnnounceObject(props.conn.id, target);
-  if (!target) return null;
+  useAnnounceObject(props.conn.id, props.stack[props.stack.length - 1]);
+  if (!shown) return null;
+  const stack = shown;
+  const target = stack[stack.length - 1];
   return (
-    <DrawerShell onClose={close} overlay={props.overlay}>
+    <DrawerShell onClose={close} overlay={props.overlay} leaving={leaving} onLeft={left}>
       <DrawerBody
         key={targetKey(target)}
         conn={props.conn}

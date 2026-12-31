@@ -1601,6 +1601,11 @@ export interface PlankGroup {
      * the names of the first maxPlankNames
      */
     "pods": string[] | null;
+
+    /**
+     * the starts of their UIDs: a new pod may have the name of the one it replaces
+     */
+    "ids": string[] | null;
 }
 
 /**
